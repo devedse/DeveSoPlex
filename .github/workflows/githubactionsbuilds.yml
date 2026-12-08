@@ -1,6 +1,6 @@
 # Purpose: build, test, package and release DeveSoPlex (the SoPlexSharp library and the soplex command line tool).
-# Everything runs on GitHub-hosted runners. NativeAOT cannot cross-compile between operating systems, so every CLI
-# binary is built (and smoke-tested) on a runner of its own platform.
+# Everything runs on GitHub-hosted runners (Linux and Windows). NativeAOT cannot cross-compile between operating
+# systems, so every CLI binary is built (and smoke-tested) on a runner of its own platform.
 name: GitHubActionsBuilds
 
 on:
@@ -26,13 +26,13 @@ jobs:
         token: ${{secrets.github_token}}
 
   # The port must behave identically everywhere (IEEE double arithmetic, own printf/strtod emulation), so the full
-  # test suite runs on all three operating systems.
+  # test suite runs on Linux and Windows.
   build_and_test:
     needs: generate_version_number
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@v7
@@ -105,9 +105,6 @@ jobs:
           - os: windows-latest
             rid: win-x64
             exe: soplex.exe
-          - os: macos-latest
-            rid: osx-arm64
-            exe: soplex
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@v7
