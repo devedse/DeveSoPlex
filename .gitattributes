@@ -1,0 +1,3 @@
+# LF everywhere (also on Windows checkouts), so test data and expected outputs are identical on all platforms
+* text=auto eol=lf
+*.gz binary

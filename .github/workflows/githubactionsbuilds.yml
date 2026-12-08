@@ -1,0 +1,198 @@
+# Purpose: build, test, package and release DeveSoPlex (the SoPlexSharp library and the soplex command line tool).
+# Everything runs on GitHub-hosted runners. NativeAOT cannot cross-compile between operating systems, so every CLI
+# binary is built (and smoke-tested) on a runner of its own platform.
+name: GitHubActionsBuilds
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  generate_version_number:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    outputs:
+      build_number: ${{ steps.buildnumber.outputs.build_number }}
+    steps:
+    - name: Generate build number
+      id: buildnumber
+      uses: onyxmueller/build-tag-number@v1
+      with:
+        token: ${{secrets.github_token}}
+
+  # The port must behave identically everywhere (IEEE double arithmetic, own printf/strtod emulation), so the full
+  # test suite runs on all three operating systems.
+  build_and_test:
+    needs: generate_version_number
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET Core
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+    - name: dotnet restore
+      run: dotnet restore SoPlexSharp.slnx
+    - name: dotnet build
+      run: dotnet build SoPlexSharp.slnx -c Release --no-restore /p:Version=1.0.${{needs.generate_version_number.outputs.build_number}}
+    - name: dotnet test
+      run: dotnet test tests/SoPlexSharp.Tests/SoPlexSharp.Tests.csproj -c Release --no-build --verbosity normal
+
+  # Debug build: the ported C++ assertions (Debug.Assert) and the bounds checks of the unchecked hot loops are active.
+  test_debug_linux:
+    needs: generate_version_number
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET Core
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+    - name: dotnet test (Debug)
+      run: dotnet test tests/SoPlexSharp.Tests/SoPlexSharp.Tests.csproj -c Debug --verbosity normal
+
+  build_linux_with_codecov:
+    needs: generate_version_number
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET Core
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+    - name: Install tools
+      run: dotnet tool install --global dotnet-coverage
+    - name: dotnet restore
+      run: dotnet restore SoPlexSharp.slnx
+    - name: dotnet build
+      run: dotnet build SoPlexSharp.slnx -c Release --no-restore /p:Version=1.0.${{needs.generate_version_number.outputs.build_number}}
+    - name: dotnet test with coverage
+      run: dotnet-coverage collect 'dotnet test tests/SoPlexSharp.Tests/SoPlexSharp.Tests.csproj -c Release --no-build' -f cobertura -o ./TestResults/coverage.cobertura.xml
+    - name: Run CodeCov
+      uses: codecov/codecov-action@v7
+      with:
+        files: ./TestResults/coverage.cobertura.xml
+        fail_ci_if_error: true
+        use_oidc: true
+        verbose: true
+
+  # NativeAOT build of the CLI per platform, smoke-tested with a floating-point and an exact solve, and packaged with
+  # LICENSE, NOTICE and README (Apache 2.0 requires the NOTICE file in redistributions).
+  build_consoleapp:
+    needs: generate_version_number
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+            exe: soplex
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+            exe: soplex
+          - os: windows-latest
+            rid: win-x64
+            exe: soplex.exe
+          - os: macos-latest
+            rid: osx-arm64
+            exe: soplex
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET Core
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+    - name: Install NativeAOT prerequisites
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update -y
+        sudo apt-get install -y clang zlib1g-dev
+    - name: Publish NativeAOT
+      run: dotnet publish src/SoPlexSharp.Cli/SoPlexSharp.Cli.csproj -c Release -r ${{ matrix.rid }} -o publish/ /p:PublishAot=true /p:Version=1.0.${{needs.generate_version_number.outputs.build_number}}
+    - name: Smoke test
+      shell: bash
+      run: |
+        set -euo pipefail
+        ./publish/${{ matrix.exe }} tests/SoPlexSharp.Tests/instances/afiro.mps | tee real.txt
+        grep -q "problem is solved \[optimal\]" real.txt
+        grep -q "Objective value     : -4.647531428571429e+02" real.txt
+        ./publish/${{ matrix.exe }} --readmode=1 --solvemode=2 -f0 -o0 tests/SoPlexSharp.Tests/instances/afiro.mps | tee exact.txt
+        grep -q "problem is solved \[optimal\]" exact.txt
+    - name: Package
+      shell: bash
+      run: |
+        set -euo pipefail
+        name=DeveSoPlex-soplex-1.0.${{needs.generate_version_number.outputs.build_number}}-${{ matrix.rid }}
+        mkdir -p "dist/$name"
+        cp publish/${{ matrix.exe }} LICENSE NOTICE README.md "dist/$name/"
+        cd dist
+        if [ "${{ runner.os }}" = "Windows" ]; then
+          7z a "$name.zip" "$name" > /dev/null
+        else
+          tar czf "$name.tar.gz" "$name"
+        fi
+        rm -rf "$name"
+        ls -l
+    - uses: actions/upload-artifact@v7
+      with:
+        name: soplex-${{ matrix.rid }}
+        path: dist/*
+        if-no-files-found: error
+
+  package_nuget:
+    needs: generate_version_number
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET Core
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+    - name: dotnet pack
+      run: dotnet pack src/SoPlexSharp/SoPlexSharp.csproj -c Release -o nupkg/ /p:Version=1.0.${{needs.generate_version_number.outputs.build_number}}
+    - uses: actions/upload-artifact@v7
+      with:
+        name: nuget
+        path: nupkg/*.nupkg
+        if-no-files-found: error
+
+  release_github:
+    permissions:
+      contents: write
+    needs: [generate_version_number, build_and_test, test_debug_linux, build_linux_with_codecov, build_consoleapp, package_nuget]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+    - name: Download all artifacts
+      uses: actions/download-artifact@v8
+      with:
+        path: ./artifacts/
+        merge-multiple: true
+    - name: Display structure of downloaded files
+      run: ls -lR ./artifacts/
+    - name: Create GitHub Release
+      uses: softprops/action-gh-release@v3
+      with:
+        tag_name: 1.0.${{needs.generate_version_number.outputs.build_number}}
+        name: 1.0.${{needs.generate_version_number.outputs.build_number}}
+        body: |
+          ${{ github.event.head_commit.message }}
+        files: |
+          ./artifacts/*
+        fail_on_unmatched_files: true
+        make_latest: true
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

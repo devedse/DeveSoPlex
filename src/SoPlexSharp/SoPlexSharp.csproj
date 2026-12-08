@@ -5,7 +5,17 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsAotCompatible>true</IsAotCompatible>
     <Description>C# port of SoPlex, the Sequential object-oriented simPlex LP solver.</Description>
+    <PackageTags>linear-programming;lp;simplex;optimization;solver;soplex;exact-rational</PackageTags>
+    <PackageProjectUrl>https://github.com/devedse/DeveSoPlex</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/devedse/DeveSoPlex</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Apache 2.0 requires the NOTICE file in redistributions -->
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\NOTICE" Pack="true" PackagePath="\" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
+  </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SoPlexSharp.Tests" />
     <InternalsVisibleTo Include="soplex" />
