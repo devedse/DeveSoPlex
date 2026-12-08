@@ -1,0 +1,18 @@
+DeveSoPlex (SoPlexSharp)
+========================
+
+DeveSoPlex is a C# port of SoPlex 9.0.0, the Sequential object-oriented simPlex. It is an unofficial port and is
+not affiliated with or endorsed by the Zuse Institute Berlin (ZIB).
+
+SoPlex is
+  Copyright (c) 1996-2026 Zuse Institute Berlin (ZIB)
+  https://soplex.zib.de
+and is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This port is a derivative work of SoPlex. All source files are translations of the corresponding
+SoPlex source files and are distributed under the same Apache License, Version 2.0. Changes with
+respect to the original sources are described in PORTING.md.
+
+The test instances in tests/SoPlexSharp.Tests/instances are the ones shipped with SoPlex
+(check/instances, mostly from the NETLIB LP collection); the settings files in
+tests/SoPlexSharp.Tests/settings are copied from SoPlex (settings/).

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SoPlexSharp</RootNamespace>
+    <AssemblyName>SoPlexSharp</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Description>C# port of SoPlex, the Sequential object-oriented simPlex LP solver.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SoPlexSharp.Tests" />
+    <InternalsVisibleTo Include="soplex" />
+  </ItemGroup>
+</Project>

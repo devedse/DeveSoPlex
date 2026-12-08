@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Deterministic>true</Deterministic>
+    <Authors>SoPlexSharp contributors (port of SoPlex by Zuse Institute Berlin)</Authors>
+    <Copyright>Copyright (c) 1996-2026 Zuse Institute Berlin (ZIB) for the original SoPlex; C# port contributors</Copyright>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <!-- 1:1 port: a few warnings are expected noise for ported numerical code -->
+    <NoWarn>$(NoWarn);CS1591;IDE0130</NoWarn>
+  </PropertyGroup>
+</Project>

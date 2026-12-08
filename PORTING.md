@@ -1,0 +1,112 @@
+# SoPlexSharp porting notes
+
+C# (.NET 10, C# 14) port of SoPlex 9.0.0 (git 09faeaa). Goal: 1:1 algorithmic port (identical pivoting/iteration
+behavior for `double`, identical refinement for exact solves), idiomatic C#, maximal performance.
+
+Verification against the C++ library: `tools/CrossCheck` (C++ drivers, C# counterpart, comparison script; see its
+README). The C++ reference used during the port was built in Release mode with Boost, GMP, MPFR and zlib; exact
+comparisons therefore switch precision boosting off (`bool:precision_boosting=0`), matching this port.
+
+## Conventions (keep consistent!)
+
+* Namespace `SoPlexSharp` (flat). Folder per module: Core, Numerics, Vectors, LP, LinearAlgebra, Solver, Pricing,
+  RatioTest, Starter, Scaling, Presolve, SoPlex. Big C++ classes split over `.hpp` files -> `partial` classes.
+* Templates -> generics with ONE constraint everywhere: `where R : struct, INumber<R>` (works for double and
+  Rational). Float-only helpers live in `Spx` (Ldexp/Frexp/Sqrt/NextAfter via `typeof(R)==typeof(double)`
+  branches, JIT folded). Constants: `Num<R>.Infinity/MinusInfinity/Zero/One/MinusOne/Half/NegZero`,
+  `Num<R>.From(double)`. Tolerances are `double` (class `Tolerances`, properties).
+* C++ specializations for Rational -> `if (typeof(R) == typeof(Rational))` branches.
+* Naming: public members PascalCase; fields `_name` (C++ `theFvec` -> `_theFvec`, `m_foo` -> `_foo`).
+  Zero-arg cheap getters -> properties (`Size`, `Dim`, `Num`, `Max`, `NRows`, `NCols`), except where C++ has
+  overloads with arguments (`Lhs()`, `Lhs(i)`, `RowVector(i)` stay methods).
+* Value semantics: C++ `a = b` (operator=) -> `a.Assign(b)`; C++ `a.assign(b)` (assign nonzeros only) ->
+  `a.AssignValues(b)`. In-place arithmetic uses C# 14 compound operators (`v += w`, `v *= x`) or the named
+  `PlusAssign/MinusAssign/MulAssign/DivAssign` (needed to call base implementations). Inner product: `a * b`.
+* Pointers into arrays -> (array, offset). `SVectorBase<R>` = view on `Nonzero<R>[] _mem` at `_off`
+  (`_memused`, `_memsize`). `SSVectorBase` composes an `IdxSet _iset` (C++ inherits IdxSet).
+  Raw C++ `R* p` params in CLUFactor -> `R[]` (always base pointers).
+* Rings/lists with pointers -> index based arrays (CLUFactor: `_uRowNext/_uRowPrev`, head = dim; pivot rings use
+  one `PNode[]` pool). SVSetBase list/ClassSet -> `DLPSV` objects + `DataSet<T>` slots.
+* `assert` -> `Debug.Assert`; `ENABLE_CONSISTENCY_CHECKS` -> `#if ENABLE_CONSISTENCY_CHECKS`.
+* Output: `OStream` emulates std::ostream (precision/width/fixed/scientific, exact glibc rounding via `CFmt`);
+  `OStream.Cout`/`Cerr`. `SPX_MSG_INFOx(spxout, ...)` -> `if (spxout.Begin(level, out var old)) { spxout.Out.Write(..); spxout.End(old); }`
+  or `spxout.Msg(level, text)` for plain strings. printf -> `CFmt.Sprintf`. atof/strtod -> `CParse`.
+* Exceptions: `SPxException`, `SPxStatusException`, `SPxInternalCodeException`, `SPxInterfaceException`,
+  `SPxMemoryException`. C++ `catch(...)` -> `catch (Exception)`.
+* Enums are TOP-LEVEL (not nested in generic classes): `SPxSense`, `LPRowType`, `SLinSolverStatus`,
+  `SPxBasisStatus` (SPxBasisBase::SPxStatus), `DescStatus` (Desc::Status: POnLower=-4, POnUpper=-2, PFree=-1,
+  PFixed=-6, DFree=1, DOnUpper=2, DOnLower=4, DOnBoth=6, DUndefined=8), `VarStatus`, `SPxSolverStatus`
+  (SPxSolverBase::Status), `Representation` (Row=-1, Column=1), `SimplexType` (Enter=-1, Leave=1),
+  `Pricing`, `SolutionPolish`.
+* Multiple inheritance:
+  * `SPxLPBase : LPRowSetBase, LPColSetBase` -> composition `_rows`, `_cols` (both are `SVSetBase`).
+  * `SPxSolverBase : SPxLPBase, SPxBasisBase` -> solver inherits SPxLPBase and owns `_basis`
+    (a nested subclass overriding the virtual `Factorize()` to call the solver's `Factorize()`; C++
+    `SPxBasisBase<R>::factorize()` qualified calls -> `FactorizeBase()`).
+  * `SLUFactor : SLinSolver, CLUFactor` -> `SLUFactor : CLUFactor, ISLinSolver`.
+* Upstream bugs found are ported faithfully when they only affect non-default paths and are documented with
+  a comment (e.g. `CLUFactor.SolveUpdateLeft(eps,...)` reuses `k`; SPxId `==` compares addresses ->
+  `enterId != baseId(leaveIdx)` in leave.hpp is always true). Clear memory errors (stale pointers after realloc)
+  are fixed.
+* Known upstream defect: ETA factor updates (`int:factor_update_type=0`) are broken in SoPlex 9.0 itself (a debug
+  build fails `assert(*idx >= 0 && *idx < thedim)` in `CLUFactor::solveUpdateLeft`, the release build may segfault,
+  e.g. afiro with simplifier/scaler off). The C# port never reads uninitialized memory there (the arrays are
+  zero-initialized, so the bad indices stay in range): all 84 runs of the test instances end normally, but mostly
+  with status unknown and a few with wrong infeasible/unbounded claims, so the option is unusable as in C++. All other
+  settings were verified bit-identical.
+* Known upstream defect: with `bool:lifting=1`, `_lift()` adds columns and rows without extending `_colTypes` /
+  `_rowTypes`, so `_computeBoundsViolation()` / `_computeSidesViolation()` read past their end (in the release build
+  e.g. agg, grow7 and vtp-base end with status UNKNOWN). The port appends FREE/FIXED range types for the lifting
+  columns/rows in `Lift()` and truncates them again in `Project()` (verified against C++ with the same fix).
+* Known upstream defect: switching to exact solving after a floating-point solve (e.g. `solvemode=2` or
+  `syncmode=1` set on an object that already solved its real LP) uses the persistently scaled real LP. C++ syncs the
+  rational LP from the scaled values, so the exact solve solves the scaled LP (status optimal, but wrong exact dual
+  values, e.g. afiro), and afterwards the real LP is flagged as scaled without a scaler, so e.g. `lowerReal()`
+  segfaults; the debug build fails the assertion `old.lp_scaler == nullptr` in the converting `SPxLPBase` assignment.
+  Syncing the unscaled LP alone is not enough (iterative refinement would mix the scaled real LP with unscaled
+  rational data and end with status ERROR), so the port syncs the unscaled LP (`SyncLPRationalInternal`), unscales
+  the real LP at the start of `OptimizeRational` (as `_optimize` does when the scaler is switched off) and omits that
+  assertion; verified against C++ with the same two changes (API and CLI). The same sync is used by rational solution
+  checks after a floating-point solve: with `--int:checkmode=2` the C++ CLI reports correct solutions as infeasible
+  in the original problem (e.g. adlittle, violation ~110), the port reports them feasible. Solves that start in exact
+  mode are not affected.
+* Not ported (external libraries / bindings): PaPILO presolver (behaves as a build without PaPILO), C API
+  (`soplex_interface.*`), Boost multiprecision floats (precision boosting = build without MPFR), float128 /
+  long double builds. Rational = own `Rational` over `BigInteger` (GMP replacement).
+
+## Status
+
+All C++ sources of SoPlex 9.0.0 (`src/soplex.*`, `src/soplex/*`, `src/soplexmain.cpp`) are ported except the parts
+listed under "Not ported" above.
+
+| C++ file(s) | C# | Verification |
+|---|---|---|
+| spxdefines, stablesum, random, timers, spxout, exceptions, sorter, idxset, didxset, datakey, dataset, classset, nameset, dataarray, spxalloc, cring | Core/* | unit tests |
+| rational.h, ratrecon | Numerics/Rational.cs, Numerics/RatRecon.cs | unit tests, exact solves |
+| vectorbase, svectorbase, dsvectorbase, unitvectorbase, ssvectorbase, svsetbase, basevectors | Vectors/* | via solver |
+| lprowbase, lpcolbase, lprowsetbase, lpcolsetbase, spxlpbase(+_real,_rational), mpsinput, spxid, spxfileio | LP/* | LP/MPS read+write identical to C++ |
+| clufactor, slufactor, slinsolver, updatevector | LinearAlgebra/CLUFactor*.cs, SLUFactor.cs, SLinSolver.cs | bit-identical solves |
+| clufactor_rational, slufactor_rational, slinsolver_rational | LinearAlgebra/CLUFactorRational*.cs, SLUFactorRational.cs | exact solves identical |
+| spxbasis, spxdesc, spxchangebasis | Solver/SPxBasisBase.cs, BasisDesc.cs | bit-identical |
+| spxsolver, spxsolve, enter, leave, spxvecs, spxbounds, spxshift, spxquality, changesoplex, spxwritestate, spxfileio | Solver/SPxSolverBase*.cs | bit-identical |
+| spxpricer, spxautopr, spxdantzigpr, spxparmultpr, spxdevexpr, spxsteeppr, spxsteepexpr, spxhybridpr, spxweightpr | Pricing/* | bit-identical |
+| spxratiotester, spxdefaultrt, spxharrisrt, spxfastrt, spxboundflippingrt | RatioTest/* | bit-identical |
+| spxstarter, spxweightst, spxsumst, spxvectorst | Starter/* | bit-identical |
+| spxscaler, spxequilisc, spxgeometsc, spxleastsqsc | Scaling/* | bit-identical |
+| spxsimplifier, spxmainsm, spxpapilo (stub) | Presolve/* | bit-identical |
+| soplex.h/.hpp, solvereal, solverational, statistics, solbase, validation | SoPlex/* | real + exact solves identical |
+| soplexmain.cpp | SoPlexSharp.Cli | output identical (except version/library lines, timings) |
+
+## Performance notes
+
+* Hot loops use unchecked array access (`Arr.At`, asserted in Debug builds) where the C++ code uses raw pointers:
+  ratio test (`SPxFastRT.MinDelta/MaxDelta`), sparse matrix-vector products (`SSVectorBase.Assign2productFull`,
+  `Setup`), sparse triangular solves (`CLUFactor.VSolveUright`, `SolveLleft`), the integer heaps of the LU
+  factorization and `SPxSolverBase.UpdateFtest`. Loop invariants (basis status arrays, infinity, `fastDelta`) are
+  hoisted into locals; the floating-point operations and their order are unchanged.
+* Growth policies follow the C++ containers: `DIdxSet.SetMax` grows geometrically (C++ grows by one element per
+  `addIdx` and relies on `realloc` extending in place) and `VectorBase.ReDim` grows like `std::vector`
+  (max(newdim, 2 * size)); growing to the exact size made reading LPs with many columns quadratic.
+* `Spx.Infinity` is a constant like C++ `infinity`, so the JIT folds it in comparisons.
+* The CLI should be published with NativeAOT (`-p:PublishAot=true`): there is no JIT warm-up and steady-state speed
+  is better than with tiered JIT for this workload.

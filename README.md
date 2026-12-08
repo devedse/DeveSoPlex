@@ -1,0 +1,138 @@
+# DeveSoPlex
+
+A complete C# (.NET 10) port of [SoPlex 9.0.0](https://soplex.zib.de), the Sequential object-oriented simPlex
+linear programming solver of the Zuse Institute Berlin (ZIB). The library is called `SoPlexSharp` (namespace
+`SoPlexSharp`), the command line tool `soplex`.
+
+This is an unofficial port; it is not affiliated with or endorsed by ZIB. For the original SoPlex, see
+[soplex.zib.de](https://soplex.zib.de).
+
+The port is a 1:1 algorithmic translation: for floating-point solves it performs exactly the same pivots as the C++
+library and produces bit-identical solutions, and for exact rational solves it performs the same iterative
+refinements and returns the same rational solutions. It contains
+
+* the primal and dual simplex method (row and column representation, entering and leaving algorithm),
+* all pricers (auto, Dantzig, partial multiple, Devex, quick steepest edge, steepest edge),
+  all ratio testers (textbook, Harris, fast, bound flipping) and crash basis starters,
+* the sparse LU factorization with Forest-Tomlin updates,
+* all scalers (equilibrium, geometric, least squares) and the internal presolver (`SPxMainSM`),
+* the SoPlex API (LP modification, solution and basis queries, basis inverse access, parameters,
+  settings files, LP/MPS/basis file IO),
+* exact rational LP solving by iterative refinement with rational LU factorization and rational
+  reconstruction (`System.Numerics.BigInteger` based `Rational` type),
+* the command line interface (`soplex`), producing the same output as the C++ binary.
+
+## Building
+
+Requires the .NET 10 SDK.
+
+```sh
+dotnet build -c Release                       # library, CLI, tests, tools
+dotnet test -c Release                        # 425 tests (unit tests + the SoPlex instance test suite)
+
+# native, self-contained CLI (recommended for performance: no JIT warm-up)
+dotnet publish src/SoPlexSharp.Cli -c Release -r linux-x64 -p:PublishAot=true -o out
+out/soplex --help
+```
+
+## Command line
+
+The CLI accepts the same options as the C++ `soplex` binary, e.g.
+
+```sh
+soplex -x -y lp.mps                                   # solve, print primal and dual solution
+soplex -q -c --int:pricer=3 lp.lp                     # Devex pricing, statistics and solution check
+soplex -X -Y --readmode=1 --solvemode=2 -f0 -o0 lp.mps  # exact rational solve
+soplex --loadset=my.set --writebas=lp.bas lp.mps
+```
+
+## Library
+
+```csharp
+using SoPlexSharp;
+
+var soplex = new SoPlex();                              // SoPlexBase<double>
+soplex.SetIntParam(IntParam.ObjSense, SoPlexConst.ObjSenseMaximize);
+
+var empty = new DSVectorBase<double>(0);
+soplex.AddColReal(new LPColBase<double>(1.0, empty, Spx.Infinity, 0.0));   // obj, column, upper, lower
+soplex.AddColReal(new LPColBase<double>(1.0, empty, Spx.Infinity, 0.0));
+
+var row = new DSVectorBase<double>(2);
+row.Add(0, 1.0);
+row.Add(1, 2.0);
+soplex.AddRowReal(new LPRowBase<double>(-Spx.Infinity, row, 4.0));         // lhs, row, rhs
+
+if (soplex.Optimize() == SPxSolverStatus.Optimal)
+{
+    var x = new VectorBase<double>(soplex.NumCols);
+    soplex.GetPrimal(x);
+    Console.WriteLine($"{soplex.ObjValueReal()} {x[0]} {x[1]}");
+}
+
+// exact solve of the same LP
+soplex.SetIntParam(IntParam.SyncMode, SoPlexConst.SyncModeAuto);  // keep a rational copy of the LP
+soplex.SetIntParam(IntParam.SolveMode, SoPlexConst.SolveModeRational);
+soplex.SetRealParam(RealParam.FeasTol, 0.0);
+soplex.SetRealParam(RealParam.OptTol, 0.0);
+soplex.Optimize();
+Rational exact = soplex.ObjValueRational();
+```
+
+Naming follows .NET conventions (`addRowReal` → `AddRowReal`, `intParam(OBJSENSE)` →
+`GetIntParam(IntParam.ObjSense)`, `SOLVEMODE_RATIONAL` → `SoPlexConst.SolveModeRational`); infinity is
+`Spx.Infinity` (1e100) as in SoPlex. The mapping of all C++ concepts is described in [PORTING.md](PORTING.md).
+
+## Validation
+
+* `tests/SoPlexSharp.Tests` contains the SoPlex instance test suite (37 instances in MPS and 2 in LP format, each with
+  the default, column/row representation, Devex, steepest edge, internal/PaPILO simplifier, both solution polishing
+  settings and the exact settings, validated against the known optimal objective values) plus unit tests.
+* `tools/CrossCheck` compares the port against a C++ build of SoPlex run for run. Floating-point solves were
+  compared on all test instances with more than 40 different settings combinations (pricers, ratio testers,
+  starters, scalers, representations, algorithms, simplifier, polishing, perturbation, tolerances, limits, ...)
+  and on larger generated LPs; exact solves on all instances with the iterative refinement options and after a
+  preceding floating-point solve of the same object. All runs produce identical iteration counts, statuses,
+  objective values and solution vectors. Exceptions are three upstream defects documented in PORTING.md: for
+  lifting and for exact solving after a floating-point solve the port fixes the C++ behavior (verified against C++
+  patched the same way); ETA factor updates are broken upstream (undefined behavior in C++).
+* The CLI output equals the output of the C++ binary apart from the version/library lines and timings.
+
+## Differences to C++ SoPlex
+
+* Corresponds to a SoPlex build *without* PaPILO, MPFR and quadmath: the PaPILO presolver and precision boosting
+  are not available (`simplifier=2` and `precision_boosting=true` are rejected exactly as in such builds), and the
+  CLI does not offer `--arithmetic=1/2`. Only `double` (and `Rational` for exact solves) is supported as number type.
+* Not ported: the C API (`soplex_interface`), copying of `SoPlex`/solver objects (C++ copy constructors and
+  assignment operators; create a new instance instead), debug-only consistency checks of `testsoplex.hpp`.
+* The user-time timer uses the calling thread's CPU time on Linux (`getrusage(RUSAGE_THREAD)`), which is cheaper
+  than the process time in a multi-threaded .NET process; timings are only used for reporting and time limits.
+* Two upstream defects that crash C++ SoPlex or give wrong results are fixed: lifting (`bool:lifting=1`) and exact
+  solving after a floating-point solve of the same object (including `--int:checkmode=2`). ETA factor updates
+  (`int:factor_update_type=0`) are broken upstream; the port does not crash there, but the results are not usable
+  either (mostly status unknown). See "Known upstream defect" in PORTING.md.
+
+## Performance
+
+Solving time in seconds (minimum of 5 interleaved runs) of the NativeAOT-published CLI against the C++ `soplex`
+binary (SoPlex 9.0.0, GCC 14 `-O3`), default settings. Both perform exactly the same iterations. The LPs are
+generated with `python3 tools/CrossCheck/genlp.py <dir>`; measured on a shared 4-core VM, so the absolute numbers are
+noisy; the ratios varied by about ±0.05 between repeated benchmark runs.
+
+| LP | rows × columns | nonzeros | iterations | C++ | C# | C# / C++ |
+|---|---|---|---|---|---|---|
+| transport120 | 240 × 14400 | 28800 | 429 | 0.03 | 0.03 | 1.0 |
+| random2k | 2000 × 4000 | 19984 | 10591 | 0.99 | 1.20 | 1.21 |
+| random4k | 4000 × 8000 | 31991 | 9753 | 1.33 | 1.63 | 1.23 |
+| setcover | 3000 × 12000 | 83782 | 14961 | 3.82 | 4.87 | 1.27 |
+
+On the 40 small NETLIB-style MPS test instances, the total wall-clock time including process start and reading is
+0.36 s for C# and 0.34 s for C++. The remaining gap is code generation in the tight sparse loops (ratio test, sparse
+triangular solves, matrix-vector products); allocations are negligible (GC pauses below 2% of the run time).
+See "Performance notes" in PORTING.md for what was optimized.
+
+## License
+
+Apache License 2.0, the license of SoPlex itself: the port is a derivative work of SoPlex, so it is distributed
+under the same license. Ported source files keep the SoPlex copyright notice and state which C++ file they were
+translated from. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

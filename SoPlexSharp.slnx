@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SoPlexSharp.Cli/SoPlexSharp.Cli.csproj" />
+    <Project Path="src/SoPlexSharp/SoPlexSharp.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/CrossCheck/CrossCheck.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SoPlexSharp.Tests/SoPlexSharp.Tests.csproj" />
+  </Folder>
+</Solution>
