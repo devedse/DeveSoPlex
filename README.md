@@ -7,6 +7,22 @@ linear programming solver of the Zuse Institute Berlin (ZIB). The library is cal
 This is an unofficial port; it is not affiliated with or endorsed by ZIB. For the original SoPlex, see
 [soplex.zib.de](https://soplex.zib.de).
 
+## What SoPlex does
+
+SoPlex solves **linear programs (LPs)**: given a goal and a set of limits, it finds the best possible decision. A
+typical example: *"I have trucks, warehouses and shops. Each route has a cost, each warehouse holds a limited amount,
+each shop needs a certain amount delivered. Which deliveries minimize the total cost?"* Written down as an LP (for
+example an `.mps` or `.lp` file), SoPlex returns the optimal plan, or proves that no valid plan exists or that the
+cost can be lowered without limit. This kind of problem sits inside planning, scheduling, logistics and finance
+tools, and SoPlex is also the LP engine inside the SCIP optimization suite.
+
+SoPlex has two modes:
+
+* **Normal mode** computes with ordinary floating-point numbers (`double`). It is fast, and the answers carry tiny
+  rounding errors (4.9999999999 instead of 5).
+* **Exact mode** returns exact fractions (e.g. −406659/875) that are guaranteed correct. This is used in research and
+  verification, where "almost right" is not good enough.
+
 The port is a 1:1 algorithmic translation: for floating-point solves it performs exactly the same pivots as the C++
 library and produces bit-identical solutions, and for exact rational solves it performs the same iterative
 refinements and returns the same rational solutions. It contains
@@ -98,19 +114,42 @@ Naming follows .NET conventions (`addRowReal` → `AddRowReal`, `intParam(OBJSEN
   patched the same way); ETA factor updates are broken upstream (undefined behavior in C++).
 * The CLI output equals the output of the C++ binary apart from the version/library lines and timings.
 
-## Differences to C++ SoPlex
+## What is not ported, and whether it matters
 
-* Corresponds to a SoPlex build *without* PaPILO, MPFR and quadmath: the PaPILO presolver and precision boosting
-  are not available (`simplifier=2` and `precision_boosting=true` are rejected exactly as in such builds), and the
-  CLI does not offer `--arithmetic=1/2`. Only `double` (and `Rational` for exact solves) is supported as number type.
-* Not ported: the C API (`soplex_interface`), copying of `SoPlex`/solver objects (C++ copy constructors and
-  assignment operators; create a new instance instead), debug-only consistency checks of `testsoplex.hpp`.
+**For normal mode, nothing is missing**: the port takes exactly the same steps and gives exactly the same answers as
+the original. Everything below is either an add-on library, a way to call SoPlex from another language, or affects
+exact mode only. In technical terms, the port corresponds to a C++ SoPlex build without the optional PaPILO, MPFR
+and quadmath libraries.
+
+| Not ported | What it is | Does it matter? |
+|---|---|---|
+| Precision boosting (needs the MPFR library) | Backup strategy for exact mode, used when a problem is too hard numerically | **Only for exact mode on numerically difficult problems** (see below) |
+| PaPILO presolver (`simplifier=2`) | Optional add-on library that simplifies a problem before solving | No: SoPlex's own built-in simplifier is the default and is fully ported |
+| Higher-precision arithmetic (`--arithmetic=1/2`) | Command-line option that runs the whole normal-mode solver with 34-digit or more precise numbers | Hardly: slower and rarely used; exact mode is the usual answer when precision matters |
+| C API (`soplex_interface`) | Lets C programs (and other languages, through C) call SoPlex | No: in C# you use the library directly |
+| Copying a solver object | C++ copy constructor and assignment of `SoPlex` objects | No: create a new instance and load the problem again |
+| Functions taking GMP's fraction type (`mpq_t`) | C++ API overloads for the GMP library's rational numbers | No: the port has its own `Rational` type |
+| Developer-only self-checks (`testsoplex.hpp`) | Extra consistency checks in special debug builds | No: they don't change results |
+
+**Precision boosting in detail.** Exact mode normally works by solving with floating-point numbers and then
+repeatedly correcting the result until it is exactly right (iterative refinement). On numerically nasty problems
+those floating-point solves are too imprecise to get there. Precision boosting then retries with 50, 100 or more
+digits of precision, using the MPFR library. A standard C++ build enables it by default in exact mode; the port
+behaves like a C++ build without MPFR (`precision_boosting=true` is rejected) and only uses iterative refinement,
+which is how SoPlex worked before boosting existed. Among the 42 test problems, exactly one is affected:
+`gams10am` in exact mode. C++ with boosting proves it has no solution, while the port (like C++ without boosting)
+stops with an error. In normal mode both agree that it has no solution. Adding precision boosting is possible, but
+.NET has no equivalent of MPFR, so it would first need a high-precision floating-point number type.
+
+**Other differences**
+
+* One option is broken in the original as well: ETA factor updates (`int:factor_update_type=0`). C++ SoPlex 9.0
+  may crash there; the port does not crash, but the results are not usable either (mostly status unknown).
+* Two upstream defects that crash C++ SoPlex or give wrong results are fixed: lifting (`bool:lifting=1`) and exact
+  solving after a floating-point solve of the same object (including `--int:checkmode=2`). See "Known upstream
+  defect" in PORTING.md.
 * The user-time timer uses the calling thread's CPU time on Linux (`getrusage(RUSAGE_THREAD)`), which is cheaper
   than the process time in a multi-threaded .NET process; timings are only used for reporting and time limits.
-* Two upstream defects that crash C++ SoPlex or give wrong results are fixed: lifting (`bool:lifting=1`) and exact
-  solving after a floating-point solve of the same object (including `--int:checkmode=2`). ETA factor updates
-  (`int:factor_update_type=0`) are broken upstream; the port does not crash there, but the results are not usable
-  either (mostly status unknown). See "Known upstream defect" in PORTING.md.
 
 ## Performance
 
