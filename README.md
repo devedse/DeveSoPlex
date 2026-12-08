@@ -1,8 +1,9 @@
 # DeveSoPlex
 
 A complete C# (.NET 10) port of [SoPlex 9.0.0](https://soplex.zib.de), the Sequential object-oriented simPlex
-linear programming solver of the Zuse Institute Berlin (ZIB). The library is called `SoPlexSharp` (namespace
-`SoPlexSharp`), the command line tool `soplex`.
+linear programming solver of the Zuse Institute Berlin (ZIB). The library is published on NuGet as `DeveSoPlex`
+(namespace `SoPlexSharp`); the command line tool `soplex` is attached to the GitHub releases for Linux (x64, arm64)
+and Windows (x64).
 
 This is an unofficial port; it is not affiliated with or endorsed by ZIB. For the original SoPlex, see
 [soplex.zib.de](https://soplex.zib.de).
@@ -63,6 +64,10 @@ soplex --loadset=my.set --writebas=lp.bas lp.mps
 ```
 
 ## Library
+
+```sh
+dotnet add package DeveSoPlex
+```
 
 ```csharp
 using SoPlexSharp;

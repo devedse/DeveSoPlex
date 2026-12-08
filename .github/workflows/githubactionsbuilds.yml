@@ -159,12 +159,42 @@ jobs:
       with:
         dotnet-version: 10.0.x
     - name: dotnet pack
-      run: dotnet pack src/SoPlexSharp/SoPlexSharp.csproj -c Release -o nupkg/ /p:Version=1.0.${{needs.generate_version_number.outputs.build_number}}
+      run: dotnet pack src/SoPlexSharp/SoPlexSharp.csproj -c Release -o nupkg/ /p:Version=1.0.${{needs.generate_version_number.outputs.build_number}} /p:ContinuousIntegrationBuild=true
     - uses: actions/upload-artifact@v7
       with:
         name: nuget
-        path: nupkg/*.nupkg
+        path: |
+          nupkg/*.nupkg
+          nupkg/*.snupkg
         if-no-files-found: error
+
+  # Publishes the package (and its symbol package) to nuget.org with Trusted Publishing: the job's GitHub OIDC token is
+  # exchanged for a NuGet API key that is valid for one hour, so no API key is stored in the repository. Requires a
+  # Trusted Publishing policy on nuget.org for this repository and workflow file, and the secret NUGET_USER (the
+  # nuget.org profile name).
+  publish_nuget:
+    needs: [generate_version_number, build_and_test, test_debug_linux, build_linux_with_codecov, build_consoleapp, package_nuget]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      id-token: write
+    steps:
+    - name: Download package
+      uses: actions/download-artifact@v8
+      with:
+        name: nuget
+        path: ./nupkg/
+    - name: Setup .NET Core
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+    - name: NuGet login (OIDC to temporary API key)
+      uses: NuGet/login@v1
+      id: login
+      with:
+        user: ${{ secrets.NUGET_USER }}
+    - name: dotnet nuget push
+      run: dotnet nuget push ./nupkg/*.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   release_github:
     permissions:

@@ -5,6 +5,9 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsAotCompatible>true</IsAotCompatible>
     <Description>C# port of SoPlex, the Sequential object-oriented simPlex LP solver.</Description>
+    <PackageId>DeveSoPlex</PackageId>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PackageTags>linear-programming;lp;simplex;optimization;solver;soplex;exact-rational</PackageTags>
     <PackageProjectUrl>https://github.com/devedse/DeveSoPlex</PackageProjectUrl>
     <RepositoryUrl>https://github.com/devedse/DeveSoPlex</RepositoryUrl>
