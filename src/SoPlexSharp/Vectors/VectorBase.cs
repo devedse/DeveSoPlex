@@ -85,6 +85,7 @@ public class VectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Assignment operator converting between number types.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public VectorBase<R> Assign<S>(VectorBase<S> vec) where S : struct, INumber<S>
     {
         if (typeof(S) == typeof(R))
@@ -144,6 +145,7 @@ public class VectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Assignment operator: sets all values to 0 except the nonzeros of <paramref name="vec"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public VectorBase<R> Assign<S>(SVectorBase<S> vec) where S : struct, INumber<S>
     {
         int n = vec.Size;
@@ -292,6 +294,7 @@ public class VectorBase<R> where R : struct, INumber<R>
     public void operator -=(VectorBase<R> vec) => MinusAssign(vec);
 
     /// <summary>In-place MinusAssign (C++ operator-=).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void MinusAssign(VectorBase<R> vec)
     {
         Debug.Assert(Dim == vec.Dim);
@@ -305,6 +308,7 @@ public class VectorBase<R> where R : struct, INumber<R>
     public void operator -=(SVectorBase<R> vec) => MinusAssign(vec);
 
     /// <summary>In-place MinusAssign (C++ operator-=).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void MinusAssign(SVectorBase<R> vec)
     {
         Nonzero<R>[] m = vec._mem;
@@ -320,6 +324,7 @@ public class VectorBase<R> where R : struct, INumber<R>
     public void operator -=(SSVectorBase<R> vec) => MinusAssign(vec);
 
     /// <summary>In-place MinusAssign (C++ operator-=).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void MinusAssign(SSVectorBase<R> vec)
     {
         Debug.Assert(Dim == vec.Dim);
@@ -339,6 +344,7 @@ public class VectorBase<R> where R : struct, INumber<R>
     public void operator *=(R x) => MulAssign(x);
 
     /// <summary>In-place scaling (C++ operator*=).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void MulAssign(R x)
     {
         int dimen = Dim;
@@ -361,6 +367,7 @@ public class VectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Inner product.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static R operator *(VectorBase<R> a, VectorBase<R> vec)
     {
         Debug.Assert(vec.Dim == a.Dim);
@@ -373,6 +380,7 @@ public class VectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Inner product with a sparse vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static R operator *(VectorBase<R> a, SVectorBase<R> vec)
     {
         Debug.Assert(a.Dim >= vec.Dim());
@@ -386,6 +394,7 @@ public class VectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Inner product with a semi-sparse vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static R operator *(VectorBase<R> a, SSVectorBase<R> vec)
     {
         Debug.Assert(a.Dim == vec.Dim);
@@ -463,6 +472,7 @@ public class VectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Subtraction of scaled sparse vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public VectorBase<R> MultSub(R x, SVectorBase<R> vec)
     {
         Nonzero<R>[] m = vec._mem;

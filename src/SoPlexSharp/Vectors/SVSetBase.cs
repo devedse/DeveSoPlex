@@ -105,6 +105,7 @@ public class SVSetBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>ClassArray::insert(i, n): returns true if the memory moved.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private bool ArrayInsert(int i, int n)
     {
         Debug.Assert(n >= 0 && i >= 0 && i <= _thesize);
@@ -167,6 +168,7 @@ public class SVSetBase<R> where R : struct, INumber<R>
     // private helpers
     // ------------------------------------------------------------------------------------------
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void CountUnusedMem()
     {
         _unusedMem = MemSize;
@@ -299,6 +301,7 @@ public class SVSetBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Adds all <paramref name="n"/> vectors of <paramref name="svec"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Add(ReadOnlySpan<SVectorBase<R>> svec, int n)
     {
         Debug.Assert(n >= 0);
@@ -314,6 +317,7 @@ public class SVSetBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Adds all vectors of <paramref name="pset"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Add<S>(SVSetBase<S> pset) where S : struct, INumber<S>
     {
         int n = pset.Num;
@@ -329,6 +333,7 @@ public class SVSetBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Adds all vectors of <paramref name="pset"/> and returns their keys.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Add<S>(Span<DataKey> nkey, SVSetBase<S> pset) where S : struct, INumber<S>
     {
         Add(pset);
@@ -471,6 +476,7 @@ public class SVSetBase<R> where R : struct, INumber<R>
     public void Remove(SVectorBase<R> svec) => Remove(Key(svec));
 
     /// <summary>Removes all vectors with perm[i] &lt; 0; on return perm[i] is the new number of vector i.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Remove(Span<int> perm)
     {
         int j = Num;
@@ -492,6 +498,7 @@ public class SVSetBase<R> where R : struct, INumber<R>
     public void Remove(ReadOnlySpan<int> nums, int n) => Remove(nums, n, new int[Num]);
 
     /// <summary>Removes <paramref name="n"/> vectors given by keys and returns the permutation.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Remove(ReadOnlySpan<DataKey> keys, int n, Span<int> perm)
     {
         for (int i = Num - 1; i >= 0; --i)
@@ -504,6 +511,7 @@ public class SVSetBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Removes <paramref name="n"/> vectors given by numbers and returns the permutation.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Remove(ReadOnlySpan<int> nums, int n, Span<int> perm)
     {
         for (int i = Num - 1; i >= 0; --i)
@@ -598,6 +606,7 @@ public class SVSetBase<R> where R : struct, INumber<R>
     public int MemMax => _data.Length;
 
     /// <summary>Reset length of nonzero memory.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void MemRemax(int newmax)
     {
         bool moved = ArrayReMax(newmax);
@@ -679,6 +688,7 @@ public class SVSetBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Assignment operator (deep copy).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public SVSetBase<R> Assign(SVSetBase<R> rhs)
     {
         if (!ReferenceEquals(this, rhs))
@@ -707,6 +717,7 @@ public class SVSetBase<R> where R : struct, INumber<R>
         return this;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void CopySetFrom(SVSetBase<R> rhs)
     {
         // structure (keys, numbering, free list) is copied exactly; vector objects are per set

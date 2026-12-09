@@ -96,6 +96,7 @@ public class SPxSteepPR<R> : SPxPricer<R> where R : struct, INumber<R>
     }
 
     /// <summary>setup steepest edge weights</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void SetupWeights(SimplexType type)
     {
         SPxSolverBase<R> solver = _thesolver!;

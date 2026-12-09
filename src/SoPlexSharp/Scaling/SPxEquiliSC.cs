@@ -1,6 +1,7 @@
 // Port of spxequilisc.h/.hpp (SoPlex 9.0.0). Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -57,6 +58,7 @@ public sealed class SPxEquiliSC<R> : SPxScaler<R> where R : struct, INumber<R>
     }
 
     /// <summary>compute equilibrium scaling vector rounded to power of two</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void ComputeEquiExpVec(SVSetBase<R> vecset, int[] coScaleExp, int[] scaleExp, R epsilon)
     {
         for (int i = 0; i < vecset.Num; ++i)
@@ -86,6 +88,7 @@ public sealed class SPxEquiliSC<R> : SPxScaler<R> where R : struct, INumber<R>
     }
 
     /// <summary>compute equilibrium scaling vector rounded to power of two</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void ComputeEquiExpVec(SVSetBase<R> vecset, IReadOnlyList<R> coScaleVal, int[] scaleExp, R epsilon)
     {
         for (int i = 0; i < vecset.Num; ++i)

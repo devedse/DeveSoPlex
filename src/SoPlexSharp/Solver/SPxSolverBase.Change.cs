@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 // Port of changesoplex.hpp (SoPlex 9.0.0): LP modification methods of the solver.
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 
@@ -303,6 +304,7 @@ public partial class SPxSolverBase<R>
             UpdateNonbasicValue(objChange);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override void ChangeLower(VectorBase<R> newLower, bool scale = false)
     {
         // we better recompute the nonbasic value when changing all lower bounds
@@ -425,6 +427,7 @@ public partial class SPxSolverBase<R>
             UpdateNonbasicValue(objChange);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override void ChangeUpper(VectorBase<R> newUpper, bool scale = false)
     {
         // we better recompute the nonbasic value when changing all upper bounds
@@ -557,6 +560,7 @@ public partial class SPxSolverBase<R>
             UpdateNonbasicValue(objChange);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override void ChangeLhs(VectorBase<R> newLhs, bool scale = false)
     {
         // we better recompute the nonbasic value when changing all lhs
@@ -677,6 +681,7 @@ public partial class SPxSolverBase<R>
             UpdateNonbasicValue(objChange);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override void ChangeRhs(VectorBase<R> newRhs, bool scale = false)
     {
         // we better recompute the nonbasic value when changing all rhs
@@ -710,6 +715,7 @@ public partial class SPxSolverBase<R>
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override void ChangeRange(VectorBase<R> newLhs, VectorBase<R> newRhs, bool scale = false)
     {
         // we better recompute the nonbasic value when changing all ranges

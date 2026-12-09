@@ -2,6 +2,7 @@
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -138,6 +139,7 @@ public sealed partial class SPxMainSM<R> : SPxSimplifier<R> where R : struct, IN
     private static readonly R TinyCoef = R.One / Num<R>.Infinity;
 
     /// <summary>C++ Array&lt;DSVectorBase&gt;::reSize (std::vector resize semantics).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ReSizeList(List<DSVectorBase<R>> list, int n)
     {
         if (n < list.Count)
@@ -209,6 +211,7 @@ public sealed partial class SPxMainSM<R> : SPxSimplifier<R> where R : struct, IN
         return _cBasisStat[j];
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override void GetBasis(Span<VarStatus> rows, Span<VarStatus> cols, int rowsSize = -1, int colsSize = -1)
     {
         Debug.Assert(_postsolved);
@@ -253,6 +256,7 @@ public sealed partial class SPxMainSM<R> : SPxSimplifier<R> where R : struct, IN
     }
 
     /// <summary>handles extreme values by setting them to zero or R(infinity).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void HandleRowObjectives(SPxLPBase<R> lp)
     {
         for (int i = lp.NRows - 1; i >= 0; --i)
@@ -269,6 +273,7 @@ public sealed partial class SPxMainSM<R> : SPxSimplifier<R> where R : struct, IN
     }
 
     /// <summary>handles extreme values by setting them to zero or R(infinity).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void HandleExtremes(SPxLPBase<R> lp)
     {
         // This method handles extreme value of the given LP by
@@ -472,6 +477,7 @@ public sealed partial class SPxMainSM<R> : SPxSimplifier<R> where R : struct, IN
     }
 
     /// <summary>computes the minimum and maximum residual activity for a given row and column.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ComputeMinMaxResidualActivity(SPxLPBase<R> lp, int rowNumber, int colNumber, out R minAct, out R maxAct)
     {
         SVectorBase<R> row = lp.RowVector(rowNumber);
@@ -563,6 +569,7 @@ public sealed partial class SPxMainSM<R> : SPxSimplifier<R> where R : struct, IN
     }
 
     /// <summary>tries to find good lower bound solutions by applying some trivial heuristics</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void TrivialHeuristic(SPxLPBase<R> lp)
     {
         var zerosol = new VectorBase<R>(lp.NCols);  // the zero solution VectorBase<R>
@@ -683,6 +690,7 @@ public sealed partial class SPxMainSM<R> : SPxSimplifier<R> where R : struct, IN
     }
 
     /// <summary>checks a solution for feasibility</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private bool CheckSolution(SPxLPBase<R> lp, VectorBase<R> sol)
     {
         R feastol = Feastol();
@@ -703,6 +711,7 @@ public sealed partial class SPxMainSM<R> : SPxSimplifier<R> where R : struct, IN
     }
 
     /// <summary>tightens variable bounds by propagating the pseudo objective function value.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void PropagatePseudoobj(SPxLPBase<R> lp)
     {
         R pseudoObj = _objoffset;
@@ -765,6 +774,7 @@ public sealed partial class SPxMainSM<R> : SPxSimplifier<R> where R : struct, IN
     }
 
     /// <summary>removed empty rows and empty columns.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private SimplifierResult RemoveEmpty(SPxLPBase<R> lp)
     {
         // This method removes empty rows and columns from the LP.
@@ -917,6 +927,7 @@ public sealed partial class SPxMainSM<R> : SPxSimplifier<R> where R : struct, IN
     }
 
     /// <summary>aggregate variable x_j to x_j = (rhs - aik * x_k) / aij from row i: aij * x_j + aik * x_k = rhs</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private SimplifierResult AggregateVars(SPxLPBase<R> lp, SVectorBase<R> row, ref int i)
     {
         Debug.Assert(row.Size == 2);

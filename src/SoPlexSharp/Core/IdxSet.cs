@@ -106,6 +106,7 @@ public class IdxSet
     }
 
     /// <summary>removes indices at position numbers <paramref name="n"/> through <paramref name="m"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Remove(int n, int m)
     {
         Debug.Assert(n <= m && m < Size && n >= 0);
@@ -137,6 +138,7 @@ public class IdxSet
     public void Clear() => _num = 0;
 
     /// <summary>assignment operator: copies all indices of rhs; grows memory if required.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public IdxSet Assign(IdxSet rhs)
     {
         if (!ReferenceEquals(this, rhs))

@@ -153,5 +153,31 @@ listed under "Not ported" above.
   factorization and solves (`CLUFactorRational`): `BigInteger` gcd, division and multiplication are slower than
   GMP's assembly and subquadratic algorithms (generated `random2k` exact: 5.3 s vs 2.9 s, of which rational
   factorization 2.0 s vs 0.7 s). GC settings make no difference there.
-* The CLI should be published with NativeAOT (`-p:PublishAot=true`): there is no JIT warm-up and steady-state speed
-  is better than with tiered JIT for this workload.
+* JIT warm-up (NuGet consumers run the library JIT-compiled): with tiered compilation, methods with loops start
+  unoptimized and are replaced mid-loop (on-stack replacement), which made the first of several solves in a process
+  much slower. About 260 methods with loops that went through on-stack replacement in exact and floating-point
+  benchmark runs are marked `[MethodImpl(MethodImplOptions.AggressiveOptimization)]`, so they are compiled
+  optimized right away. Not marked are the hottest floating-point simplex kernels (ratio test, pricing, sparse
+  triangular solves, `SSVectorBase.Setup`/`Assign2product*`): they gain about 6% from dynamic PGO, which
+  `AggressiveOptimization` turns off. Effect on 105 exact solves in one process (CPU time of the solving thread):
+  first pass 17.1 s -> 15.3 s, later passes unchanged; floating-point solves unchanged after warm-up. The
+  application setting `TieredCompilationQuickJitForLoops=false` gives about the same first pass for exact solves
+  but costs the floating-point kernels their PGO; ReadyToRun compilation did not help.
+* `SSVectorBase<double>.Setup` (the dense scan for nonzeros after a full matrix-vector product) is vectorized with
+  `Vector256` (AVX2) or `Vector128` (SSE2, NEON); it records the same indices in the same order and writes the same
+  values (+0.0 for every entry not above epsilon, including -0.0 and NaN) as the scalar loop (`VectorTests`).
+  Floating-point solves of the generated benchmark LPs: 4.6% faster (JIT). Other loops of the simplex are sparse
+  (indexed) or accumulate sums whose order must not change, so they are not vectorized.
+* `BigFloat` arithmetic is most of the time of the boosted solves (making every addition, multiplication and
+  division twice as expensive slowed the largest production step from 4.6 s to 7.2 s). Additions/subtractions and
+  multiplications whose operands and result have the same number of limbs (at most 4) take a fast path with one
+  guard limb plus a sticky bit, and the 3 limb case (129 to 192 bits: 50 and 57 digits, the first two boosting
+  precisions) is unrolled so that the mantissas stay in registers; results are rounded exactly as before (checked
+  against 550,000 MPFR vectors, including generator blocks for ties decided by a sticky part far below the guard bits
+  and for every amount of cancellation, which caught deliberately broken variants that the earlier vectors
+  missed). The struct has `[SkipLocalsInit]` (every stack buffer is cleared or fully written before it is read).
+  105 exact solves in one process: 13.2 s -> 11.3 s CPU after warm-up (-14%), first pass 15.5 s -> 13.5 s.
+  Division (Knuth's algorithm D on 32 bit digits) and 85 digit values (5 limbs, stored on the heap) take the
+  general paths.
+* The CLI can be published with NativeAOT (`-p:PublishAot=true`): there is no JIT warm-up. After warm-up the JIT
+  is as fast on exact solves and about 10% faster on floating-point solves (dynamic PGO, AVX2).

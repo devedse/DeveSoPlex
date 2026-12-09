@@ -1,6 +1,7 @@
 // Port of spxscaler.h / spxscaler.hpp (SoPlex 9.0.0). Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace SoPlexSharp;
@@ -74,6 +75,7 @@ public abstract class SPxScaler<R> where R : struct, INumber<R>
     private R Eps => Num<R>.From(_tolerances!.Epsilon);
 
     /// <summary>clear and setup scaling arrays in the LP</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected virtual void Setup(SPxLPBase<R> lp)
     {
         Debug.Assert(lp.IsConsistent());
@@ -115,6 +117,7 @@ public abstract class SPxScaler<R> where R : struct, INumber<R>
     }
 
     /// <summary>applies m_colscale and m_rowscale to the lp.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void ApplyScaling(SPxLPBase<R> lp)
     {
         int[] colscaleExp = lp._cols._scaleExp;
@@ -458,6 +461,7 @@ public abstract class SPxScaler<R> where R : struct, INumber<R>
     }
 
     /// <summary>unscale dense primal solution vector given in <paramref name="x"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void UnscalePrimal(SPxLPBase<R> lp, VectorBase<R> x)
     {
         Debug.Assert(lp.IsScaled);
@@ -468,6 +472,7 @@ public abstract class SPxScaler<R> where R : struct, INumber<R>
     }
 
     /// <summary>unscale dense slack vector given in <paramref name="s"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void UnscaleSlacks(SPxLPBase<R> lp, VectorBase<R> s)
     {
         Debug.Assert(lp.IsScaled);
@@ -478,6 +483,7 @@ public abstract class SPxScaler<R> where R : struct, INumber<R>
     }
 
     /// <summary>unscale dense dual solution vector given in <paramref name="pi"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void UnscaleDual(SPxLPBase<R> lp, VectorBase<R> pi)
     {
         Debug.Assert(lp.IsScaled);
@@ -488,6 +494,7 @@ public abstract class SPxScaler<R> where R : struct, INumber<R>
     }
 
     /// <summary>unscale dense reduced cost vector given in <paramref name="r"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void UnscaleRedCost(SPxLPBase<R> lp, VectorBase<R> r)
     {
         Debug.Assert(lp.IsScaled);
@@ -627,6 +634,7 @@ public abstract class SPxScaler<R> where R : struct, INumber<R>
     }
 
     /// <summary>maximum ratio between absolute biggest and smallest element in any column.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual R MaxColRatio(SPxLPBase<R> lp)
     {
         R pmax = R.Zero;
@@ -665,6 +673,7 @@ public abstract class SPxScaler<R> where R : struct, INumber<R>
     }
 
     /// <summary>maximum ratio between absolute biggest and smallest element in any row.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual R MaxRowRatio(SPxLPBase<R> lp)
     {
         R pmax = R.Zero;

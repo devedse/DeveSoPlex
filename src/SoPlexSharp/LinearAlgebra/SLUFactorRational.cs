@@ -2,6 +2,7 @@
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
 using System.Text;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -679,6 +680,7 @@ public sealed class SLUFactorRational : CLUFactorRational
     }
 
     /// <summary>loads dim column vectors matrix into the solver; the factorization is computed.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public SLinSolverStatus Load(SVectorBase<Rational>[] matrix, int dm)
     {
         Debug.Assert(dm >= 0);

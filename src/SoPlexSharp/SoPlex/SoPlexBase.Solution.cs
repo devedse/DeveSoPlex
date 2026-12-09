@@ -1,6 +1,7 @@
 // Port of soplex.hpp (SoPlex 9.0.0): status and solution queries.
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -381,6 +382,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>gets violation of bounds; returns true on success</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public bool GetBoundViolation(out R maxviol, out R sumviol)
     {
         maxviol = R.Zero;
@@ -422,6 +424,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>gets violation of constraints; returns true on success</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public bool GetRowViolation(out R maxviol, out R sumviol)
     {
         maxviol = R.Zero;
@@ -467,6 +470,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>gets violation of dual multipliers; returns true on success</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public bool GetDualViolation(out R maxviol, out R sumviol)
     {
         maxviol = R.Zero;
@@ -528,6 +532,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>gets violation of reduced costs; returns true on success</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public bool GetRedCostViolation(out R maxviol, out R sumviol)
     {
         maxviol = R.Zero;

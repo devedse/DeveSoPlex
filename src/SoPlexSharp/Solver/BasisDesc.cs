@@ -89,6 +89,7 @@ public sealed class BasisDesc
     public DescStatus[] CoStatuses => _statIsRow ? _colstat.Data : _rowstat.Data;
 
     /// <summary>resets dimensions; new entries are D_UNDEFINED.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void ReSize(int rowDim, int colDim)
     {
         int noldrows = _rowstat.Size;

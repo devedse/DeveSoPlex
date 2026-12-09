@@ -4,6 +4,7 @@
 // precision until iterative refinement succeeds.
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -268,6 +269,7 @@ public partial class SoPlexBase<R>
 
     /// <summary>converts basis status arrays between the solvers (the C++ VarStatus types of SPxSolverBase&lt;R&gt; and
     /// SPxSolverBase&lt;BP&gt; are distinct; here they share one enum)</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ConvertVarStatus(DataArray<VarStatus> source, DataArray<VarStatus> copy)
     {
         copy.ReSize(source.Size);
@@ -736,6 +738,7 @@ public partial class SoPlexBase<R>
 
     /// <summary>solves current problem with iterative refinement and recovery mechanism using the multiprecision
     /// solver; sets needNewBoostedIt if a new boosted iteration (with higher precision) is necessary</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void PerformOptIRStableBoosted(SolBase<Rational> sol, bool acceptUnbounded, bool acceptInfeasible, int minIRRoundsRemaining,
         ref bool primalFeasible, ref bool dualFeasible, ref bool infeasible, ref bool unbounded,
         ref bool stoppedTime, ref bool stoppedIter, ref bool error, out bool needNewBoostedIt)

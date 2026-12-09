@@ -213,6 +213,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>remove the maximum element from a max heap of int values</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected static int DeQueueMax(int[] heap, ref int size)
     {
         int e, elem;
@@ -291,6 +292,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>remove the minimum element from a min heap of int values</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected static int DeQueueMin(int[] heap, ref int size)
     {
         int e, elem;
@@ -371,6 +373,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     // Factorization helpers
     // -------------------------------------------------------------------------------------------
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void InitPerm()
     {
         for (int i = 0; i < _thedim; ++i)
@@ -402,6 +405,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Perform garbage collection on row file</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void PackRows()
     {
         int n, i, j, lRow;
@@ -455,6 +459,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Perform garbage collection on column file (including values)</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ForestPackColumns()
     {
         int n, i, j, colno;
@@ -506,6 +511,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Make row of fac large enough to hold len nonzeros.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void RemaxRow(int pRow, int len)
     {
         Debug.Assert(_uRowMax[pRow] < len);
@@ -568,6 +574,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Perform garbage collection on column file (indices only)</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void PackColumns()
     {
         int n, i, j, lCol;
@@ -615,6 +622,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Make column col of fac large enough to hold len nonzeros.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void RemaxCol(int pCol, int len)
     {
         Debug.Assert(_uColMax[pCol] < len);
@@ -671,6 +679,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Make column col of fac large enough to hold len nonzeros (including values).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ForestReMaxCol(int pCol, int len)
     {
         Debug.Assert(_uColMax[pCol] < len);
@@ -1280,6 +1289,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     // Factorization
     // -------------------------------------------------------------------------------------------
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void InitFactorMatrix(SVectorBase<R>[] vec, R eps)
     {
         R x;
@@ -1464,6 +1474,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Remove column singletons</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ColSingletons()
     {
         int i, j, k, n;
@@ -1538,6 +1549,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Remove row singletons</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void RowSingletons()
     {
         R pval;
@@ -1612,6 +1624,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Init nonzero number Ring lists required for selecting the pivot elements.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void InitFactorRings()
     {
         int i;
@@ -1672,6 +1685,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Eliminate all row singletons from nucleus. A row singleton may well be column singleton at the same time!</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void EliminateRowSingletons()
     {
         int i, j, k, ll, r;
@@ -1833,6 +1847,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Select pivot elements</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void SelectPivots(R threshold)
     {
         int ii;
@@ -2135,6 +2150,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Eliminate pivot element</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void EliminatePivot(int prow, int pos, R eps)
     {
         int i, j, k, m = -1;
@@ -2212,6 +2228,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Factorize nucleus.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void EliminateNucleus(R eps, R threshold)
     {
         int r, c;
@@ -2268,6 +2285,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Setup the column values from the row file</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int SetupColVals()
     {
         int i;
@@ -2313,6 +2331,7 @@ public partial class CLUFactor<R> where R : struct, INumber<R>
     }
 
     /// <summary>Setup the row representation of L (SOPLEX_WITH_L_ROWS)</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void SetupRowVals()
     {
         int i, j, k, m;

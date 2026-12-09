@@ -3,6 +3,7 @@
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace SoPlexSharp;
@@ -74,6 +75,7 @@ public partial class SPxLPBase<R>
     // MPS reader
     // =============================================================================================
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void MPSReadName(MPSInput mps)
     {
         do
@@ -169,6 +171,7 @@ public partial class SPxLPBase<R>
         mps.SyntaxError();
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void MPSReadRows(MPSInput mps, LPRowSetBase<R> rset, NameSet rnames)
     {
         var row = new LPRowBase<R>();
@@ -234,6 +237,7 @@ public partial class SPxLPBase<R>
         mps.SyntaxError();
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void MPSReadCols(MPSInput mps, LPRowSetBase<R> rset, NameSet rnames, LPColSetBase<R> cset,
         NameSet cnames, DIdxSet? intvars)
     {
@@ -346,6 +350,7 @@ public partial class SPxLPBase<R>
         mps.SyntaxError();
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void MPSReadRhs(MPSInput mps, LPRowSetBase<R> rset, NameSet rnames, ref R objoffset)
     {
         string rhsname = "";
@@ -531,6 +536,7 @@ public partial class SPxLPBase<R>
         mps.SyntaxError();
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void MPSReadBounds(MPSInput mps, LPColSetBase<R> cset, NameSet cnames, DIdxSet? intvars)
     {
         var oldbinvars = new DIdxSet();

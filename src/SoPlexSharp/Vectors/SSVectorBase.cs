@@ -3,6 +3,8 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace SoPlexSharp;
 
@@ -85,8 +87,12 @@ public class SSVectorBase<R> : VectorBase<R> where R : struct, INumber<R>
             R[] v = _val;
             int[] idx = _iset._idx;
             int num = 0;
+            int i = 0;
 
-            for (int i = 0; i < d; ++i)
+            if (typeof(R) == typeof(double))
+                num = SetupDense(Unsafe.As<double[]>(v), idx, d, Unsafe.As<R, double>(ref eps), ref i);
+
+            for (; i < d; ++i)
             {
                 ref R vi = ref Arr.At(v, i);
 
@@ -102,7 +108,51 @@ public class SSVectorBase<R> : VectorBase<R> where R : struct, INumber<R>
         }
     }
 
+    /// <summary>
+    /// Vectorized part of <see cref="Setup"/> for doubles: processes whole vectors of entries from index
+    /// <paramref name="i"/> on, records the indices with |v[i]| &gt; eps in increasing order and sets the other entries
+    /// to +0.0, exactly as the scalar loop (NaN compares false and is zeroed as well); returns the number of indices
+    /// recorded and advances <paramref name="i"/> to the first entry left for the scalar loop.
+    /// </summary>
+    private static int SetupDense(double[] v, int[] idx, int d, double eps, ref int i)
+    {
+        ref double vr = ref MemoryMarshal.GetArrayDataReference(v);
+        ref int ir = ref MemoryMarshal.GetArrayDataReference(idx);
+        int num = 0;
+        int k = i;
+        if (Vector256.IsHardwareAccelerated)
+        {
+            Vector256<double> veps = Vector256.Create(eps);
+            for (; k <= d - Vector256<double>.Count; k += Vector256<double>.Count)
+            {
+                Vector256<double> x = Vector256.LoadUnsafe(ref vr, (nuint)k);
+                Vector256<double> big = Vector256.GreaterThan(Vector256.Abs(x), veps);
+                if (Vector256.AndNot(x, big).AsUInt64() != Vector256<ulong>.Zero)
+                    Vector256.BitwiseAnd(x, big).StoreUnsafe(ref vr, (nuint)k);
+                for (uint mask = big.ExtractMostSignificantBits(); mask != 0; mask &= mask - 1)
+                    Unsafe.Add(ref ir, num++) = k + BitOperations.TrailingZeroCount(mask);
+            }
+        }
+        else if (Vector128.IsHardwareAccelerated)
+        {
+            Vector128<double> veps = Vector128.Create(eps);
+            for (; k <= d - Vector128<double>.Count; k += Vector128<double>.Count)
+            {
+                Vector128<double> x = Vector128.LoadUnsafe(ref vr, (nuint)k);
+                Vector128<double> big = Vector128.GreaterThan(Vector128.Abs(x), veps);
+                if (Vector128.AndNot(x, big).AsUInt64() != Vector128<ulong>.Zero)
+                    Vector128.BitwiseAnd(x, big).StoreUnsafe(ref vr, (nuint)k);
+                for (uint mask = big.ExtractMostSignificantBits(); mask != 0; mask &= mask - 1)
+                    Unsafe.Add(ref ir, num++) = k + BitOperations.TrailingZeroCount(mask);
+            }
+        }
+
+        i = k;
+        return num;
+    }
+
     /// <summary>Forces setup status (the nonzero indices must have been computed externally).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void ForceSetup()
     {
 #if DEBUG
@@ -626,6 +676,7 @@ public class SSVectorBase<R> : VectorBase<R> where R : struct, INumber<R>
         return this;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private SSVectorBase<R> Assign2product1(SVSetBase<R> A, SSVectorBase<R> x)
     {
         Debug.Assert(x.IsSetup());
@@ -812,6 +863,7 @@ public class SSVectorBase<R> : VectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Squared euclidian norm.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public new R Length2()
     {
         R x = R.Zero;
@@ -832,6 +884,7 @@ public class SSVectorBase<R> : VectorBase<R> where R : struct, INumber<R>
     public new R Length() => Spx.Sqrt(Length2());
 
     /// <summary>Resets dimension to <paramref name="newdim"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void ReDim(int newdim)
     {
         for (int i = _iset.Size - 1; i >= 0; --i)
@@ -860,6 +913,7 @@ public class SSVectorBase<R> : VectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Clears vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public new void Clear()
     {
         if (IsSetup())
@@ -948,6 +1002,7 @@ public class SSVectorBase<R> : VectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Assigns only the elements of <paramref name="rhs"/> (C++ assign(const SVectorBase&amp;)).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public new SSVectorBase<R> AssignValues<S>(SVectorBase<S> rhs) where S : struct, INumber<S>
     {
         Debug.Assert(rhs.Dim() <= Dim);
@@ -995,6 +1050,7 @@ public class SSVectorBase<R> : VectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Assignment operator.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public SSVectorBase<R> Assign(SSVectorBase<R> rhs)
     {
         Debug.Assert(rhs.IsConsistent());

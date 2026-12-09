@@ -3,6 +3,7 @@
 //
 // Pointer arithmetic of the C++ code (*idx++, *val++) is replaced by explicit positions into the index/value arrays.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -12,6 +13,7 @@ public partial class CLUFactorRational
     // Solving with U from the right
     // -------------------------------------------------------------------------------------------
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void SolveUright(Rational[] wrk, Rational[] vec)
     {
         for (int i = _thedim - 1; i >= 0; i--)
@@ -205,6 +207,7 @@ public partial class CLUFactorRational
     // Solving with L from the right
     // -------------------------------------------------------------------------------------------
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected void SolveLright(Rational[] vec)
     {
         int i, j, k;
@@ -502,6 +505,7 @@ public partial class CLUFactorRational
     // Solving with U from the left
     // -------------------------------------------------------------------------------------------
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void SolveUleft(Rational[] pWork, Rational[] vec)
     {
         for (int i = 0; i < _thedim; ++i)
@@ -721,6 +725,7 @@ public partial class CLUFactorRational
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int SolveLleftForest(Rational[] vec, int[]? nonz)
     {
         int i, j, k, end;
@@ -753,6 +758,7 @@ public partial class CLUFactorRational
         return 0;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void SolveLleft(Rational[] vec)
     {
         // SOPLEX_WITH_L_ROWS
@@ -974,6 +980,7 @@ public partial class CLUFactorRational
         return 0;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int SolveUleft(Rational[] vec, int[] vecidx, Rational[] rhs, int[] rhsidx, int rhsn)
     {
         Rational x, y;
@@ -1103,6 +1110,7 @@ public partial class CLUFactorRational
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int SolveLleftForest(Rational[] vec, int[] nonz, int n)
     {
         int i, j, k, end;
@@ -1182,6 +1190,7 @@ public partial class CLUFactorRational
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int SolveLleft(Rational[] vec, int[] nonz, int rn)
     {
         int i, j, k, n;

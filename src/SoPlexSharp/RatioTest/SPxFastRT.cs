@@ -1,6 +1,7 @@
 // Port of spxfastrt.h/.hpp (SoPlex 9.0.0). Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -875,6 +876,7 @@ public class SPxFastRT<R> : SPxRatioTester<R> where R : struct, INumber<R>
         return false;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override int SelectLeave(ref R val, R enterTest, bool polish = false)
     {
         SPxSolverBase<R> solver = Solver()!;
@@ -1252,6 +1254,7 @@ public class SPxFastRT<R> : SPxRatioTester<R> where R : struct, INumber<R>
         return false;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override SPxId SelectEnter(ref R val, int leaveIdx, bool polish = false)
     {
         SPxSolverBase<R> solver = Solver()!;

@@ -1,6 +1,7 @@
 // Port of enter.hpp (SoPlex 9.0.0): entering simplex step.
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -340,6 +341,7 @@ public partial class SPxSolverBase<R>
     }
 
     /// <summary>update the coTest vector after a change of coPvec.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void UpdateCoTest()
     {
         _theCoPvec.Delta.Setup();
@@ -1069,6 +1071,7 @@ public partial class SPxSolverBase<R>
     /// Let id be the entering variable. Performs the entering step of the simplex (ratio test, basis change and
     /// update of the vectors). Returns true if the basis was changed.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public bool Enter(ref SPxId enterId, bool polish = false)
     {
         Debug.Assert(enterId.IsValid);

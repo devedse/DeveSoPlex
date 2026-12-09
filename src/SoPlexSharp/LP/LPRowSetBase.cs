@@ -1,6 +1,7 @@
 // Port of lprowsetbase.h (SoPlex 9.0.0). Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -174,6 +175,7 @@ public class LPRowSetBase<R> : SVSetBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Adds all rows of <paramref name="newset"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Add(LPRowSetBase<R> newset)
     {
         int i = Num;
@@ -197,6 +199,7 @@ public class LPRowSetBase<R> : SVSetBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Adds all rows of <paramref name="newset"/> and returns their keys.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Add(Span<DataKey> keys, LPRowSetBase<R> newset)
     {
         int i = Num;
@@ -268,6 +271,7 @@ public class LPRowSetBase<R> : SVSetBase<R> where R : struct, INumber<R>
     public new void Remove(DataKey k) => Remove(Number(k));
 
     /// <summary>Removes multiple elements: all with perm[i] &lt; 0.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public new void Remove(Span<int> perm)
     {
         int j = Num;
@@ -294,6 +298,7 @@ public class LPRowSetBase<R> : SVSetBase<R> where R : struct, INumber<R>
     public new void Remove(ReadOnlySpan<int> nums, int n) => Remove(nums, n, new int[Num]);
 
     /// <summary>Removes <paramref name="n"/> rows with numbers <paramref name="nums"/>, storing the permutation in <paramref name="perm"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public new void Remove(ReadOnlySpan<int> nums, int n, Span<int> perm)
     {
         base.Remove(nums, n, perm);

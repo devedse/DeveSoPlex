@@ -1,5 +1,6 @@
 // Port of sorter.h (SoPlex 9.0.0). Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -18,6 +19,7 @@ public static class Sorter
     private static readonly int[] Incs = [1, 5, 19]; // sequence of increments
 
     /// <summary>shell-sort an array of data elements in [start, end] (inclusive end!).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void ShellSort<T, TCmp>(Span<T> keys, int end, TCmp compare, int start = 0)
         where TCmp : ISpxComparator<T>
     {
@@ -46,6 +48,7 @@ public static class Sorter
     }
 
     /// <summary>Generic QuickSort implementation: sorts keys[start..end-1].</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void QuickSort<T, TCmp>(Span<T> keys, int end, TCmp compare, int start = 0, bool type = true)
         where TCmp : ISpxComparator<T>
     {
@@ -147,6 +150,7 @@ public static class Sorter
     /// Generic implementation of Partial QuickSort: sorts the smallest <paramref name="size"/> elements of
     /// keys[start..end-1] to the front; returns the number of sorted elements.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static int QuickSortPart<T, TCmp>(Span<T> keys, TCmp compare, int start, int end, int size,
         int start2 = 0, int end2 = 0, bool type = true)
         where TCmp : ISpxComparator<T>

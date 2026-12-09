@@ -2,8 +2,9 @@
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 //
 // The precision boosting parts (SOPLEX_HAS_MPFR) are in SoPlexBase.Boosted.cs.
-using System.Numerics;
 using System.Diagnostics;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -16,6 +17,7 @@ public partial class SoPlexBase<R>
     private bool _switchedToBoosted;
 
     /// <summary>solves rational LP</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void OptimizeRational(Func<bool>? interrupt)
     {
         bool hasUnboundedRay = false;
@@ -437,6 +439,7 @@ public partial class SoPlexBase<R>
 
     /// <summary>solves the problem with iterative refinement and/or precision boosting, depending on the parameters
     /// iterative_refinement and precision_boosting</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void PerformOptIRWrapper(SolBase<Rational> sol, bool acceptUnbounded, bool acceptInfeasible, int minIRRoundsRemaining,
         ref bool primalFeasible, ref bool dualFeasible, ref bool infeasible, ref bool unbounded,
         ref bool stoppedTime, ref bool stoppedIter, ref bool error)
@@ -530,6 +533,7 @@ public partial class SoPlexBase<R>
 
     /// <summary>stores floating-point solution of original LP as current rational solution and ensure that solution
     /// vectors have right dimension; ensure that solution is aligned with basis</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void StoreRealSolutionAsRational<T>(SolBase<Rational> sol, VectorBase<T> primalReal, VectorBase<T> dualReal, ref int dualSize)
         where T : struct, INumber<T>
     {
@@ -589,6 +593,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>computes violation of bounds during the refinement loop</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ComputeBoundsViolation(SolBase<Rational> sol, out Rational boundsViolation)
     {
         boundsViolation = Rational.Zero;
@@ -644,6 +649,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>computes violation of sides during the refinement loop</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ComputeSidesViolation(SolBase<Rational> sol, out Rational sideViolation)
     {
         sideViolation = Rational.Zero;
@@ -703,6 +709,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>computes violation of reduced costs during the refinement loop</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ComputeReducedCostViolation(SolBase<Rational> sol, out Rational redCostViolation, bool maximizing)
     {
         redCostViolation = Rational.Zero;
@@ -732,6 +739,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>computes violation of dual multipliers during the refinement loop</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ComputeDualViolation(SolBase<Rational> sol, out Rational dualViolation, bool maximizing)
     {
         dualViolation = Rational.Zero;
@@ -987,6 +995,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>applies scaled bounds</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ApplyScaledBounds<T>(SPxSolverBase<T> solver, ref Rational primalScale) where T : struct, INumber<T>
     {
         if (primalScale < 1)
@@ -1024,6 +1033,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>applies scaled sides</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ApplyScaledSides<T>(SPxSolverBase<T> solver, Rational primalScale) where T : struct, INumber<T>
     {
         Debug.Assert(primalScale >= 1);
@@ -1057,6 +1067,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>applies scaled objective function</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ApplyScaledObj<T>(SPxSolverBase<T> solver, Rational dualScale, SolBase<Rational> sol) where T : struct, INumber<T>
     {
         T infty = Num<T>.From(GetRealParam(RealParam.Infty));
@@ -1159,6 +1170,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>corrects primal solution and aligns with basis</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void CorrectPrimalSolution<T>(SolBase<Rational> sol, Rational primalScale, out int primalSize, int maxDimRational,
         VectorBase<T> primalReal) where T : struct, INumber<T>
     {
@@ -1252,6 +1264,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>corrects dual solution and aligns with basis</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void CorrectDualSolution<T>(SolBase<Rational> sol, bool maximizing, VectorBase<T> dualReal, Rational dualScale,
         out int dualSize, int maxDimRational) where T : struct, INumber<T>
     {
@@ -1318,6 +1331,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>solves current problem with iterative refinement and recovery mechanism</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void PerformOptIRStable(SolBase<Rational> sol, bool acceptUnbounded, bool acceptInfeasible, int minIRRoundsRemaining,
         ref bool primalFeasible, ref bool dualFeasible, ref bool infeasible, ref bool unbounded,
         ref bool stoppedTime, ref bool stoppedIter, ref bool error)

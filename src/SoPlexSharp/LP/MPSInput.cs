@@ -1,5 +1,6 @@
 // Port of mpsinput.h / mpsinput.cpp (SoPlex 9.0.0). Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -107,6 +108,7 @@ public sealed class MPSInput
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ClearFrom(int pos)
     {
         for (int i = pos; i < 80; i++)
@@ -128,6 +130,7 @@ public sealed class MPSInput
     }
 
     /// <summary>emulates std::istream::getline(buf, MAX_LINE_LEN): false on failure (too long line / no data at EOF).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private bool GetLine(out bool failNotEof)
     {
         failNotEof = false;
@@ -168,6 +171,7 @@ public sealed class MPSInput
 
     private void StrtokInit(int pos) => _tokPos = pos;
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private string? Strtok()
     {
         int i = _tokPos;
@@ -189,6 +193,7 @@ public sealed class MPSInput
     }
 
     /// <summary>reads an MPS format data line and parse the fields.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public bool ReadLine()
     {
         bool isMarker;
@@ -349,6 +354,7 @@ public sealed class MPSInput
         return true;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int StrLen()
     {
         int i = 0;

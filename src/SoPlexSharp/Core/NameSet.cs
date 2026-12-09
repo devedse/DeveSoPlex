@@ -1,6 +1,7 @@
 // Port of nameset.h/.cpp (SoPlex 9.0.0). Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
 using System.Text;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -96,6 +97,7 @@ public sealed class NameSet
     }
 
     /// <summary>adds all names of <paramref name="pSet"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Add(NameSet pSet)
     {
         for (int i = 0; i < pSet.Num; ++i)
@@ -106,6 +108,7 @@ public sealed class NameSet
     }
 
     /// <summary>adds all names of <paramref name="pSet"/> and returns their keys.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Add(Span<DataKey> pKey, NameSet pSet)
     {
         for (int i = 0; i < pSet.Num; ++i)

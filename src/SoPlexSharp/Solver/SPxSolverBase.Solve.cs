@@ -1,6 +1,7 @@
 // Port of spxsolve.hpp (SoPlex 9.0.0): main simplex loop, solution access, termination.
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -45,6 +46,7 @@ public partial class SPxSolverBase<R>
     }
 
     /// <summary>determine ranges of problem values for bounds, sides and objective to assess numerical difficulties</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected void CalculateProblemRanges()
     {
         // only collect absolute values
@@ -103,6 +105,7 @@ public partial class SPxSolverBase<R>
     }
 
     /// <summary>solve loaded LP.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual SPxSolverStatus Solve(Func<bool>? interrupt = null, bool polish = true)
     {
         SPxId enterId;
@@ -1127,6 +1130,7 @@ public partial class SPxSolverBase<R>
     /// Perform solution polishing: try to make the solution more integral or fractional (without changing the
     /// objective). Returns true if a resolve is necessary.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public bool PerformSolutionPolishing()
     {
         // catch rare case that the iteration limit is exactly reached at optimality
@@ -1584,6 +1588,7 @@ public partial class SPxSolverBase<R>
     }
 
     /// <summary>get solution vector for primal variables.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual SPxSolverStatus GetPrimalSol(VectorBase<R> pVector)
     {
         if (!IsInitialized)
@@ -1637,6 +1642,7 @@ public partial class SPxSolverBase<R>
     }
 
     /// <summary>get current solution vector for dual variables.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual SPxSolverStatus GetDualSol(VectorBase<R> pVector)
     {
         Debug.Assert(IsInitialized);
@@ -1688,6 +1694,7 @@ public partial class SPxSolverBase<R>
     }
 
     /// <summary>get vector of reduced costs.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual SPxSolverStatus GetRedCostSol(VectorBase<R> pVector)
     {
         Debug.Assert(IsInitialized);
@@ -1776,6 +1783,7 @@ public partial class SPxSolverBase<R>
     }
 
     /// <summary>get vector of slack variables.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual SPxSolverStatus GetSlacks(VectorBase<R> pVector)
     {
         Debug.Assert(IsInitialized);

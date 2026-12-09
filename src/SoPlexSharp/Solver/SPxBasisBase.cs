@@ -2,6 +2,7 @@
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace SoPlexSharp;
@@ -693,6 +694,7 @@ public class SPxBasisBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>inform SPxBasisBase that row i had been removed.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void RemovedRow(int i)
     {
         Debug.Assert(Status > SPxBasisStatus.NoProblem);
@@ -737,6 +739,7 @@ public class SPxBasisBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>inform SPxBasisBase that rows in perm with negative entry were removed.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void RemovedRows(ReadOnlySpan<int> perm)
     {
         Debug.Assert(Status > SPxBasisStatus.NoProblem);
@@ -866,6 +869,7 @@ public class SPxBasisBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>inform SPxBasisBase that column i had been removed.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void RemovedCol(int i)
     {
         Debug.Assert(Status > SPxBasisStatus.NoProblem);
@@ -907,6 +911,7 @@ public class SPxBasisBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>inform SPxBasisBase that columns in perm with negative entry were removed.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void RemovedCols(ReadOnlySpan<int> perm)
     {
         Debug.Assert(Status > SPxBasisStatus.NoProblem);
@@ -962,6 +967,7 @@ public class SPxBasisBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Restores initial basis (slack basis).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void RestoreInitialBasis()
     {
         Debug.Assert(!_factorized);
@@ -1295,6 +1301,7 @@ public class SPxBasisBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>sets up basis.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void LoadDesc(BasisDesc ds)
     {
         Debug.Assert(Status > SPxBasisStatus.NoProblem);

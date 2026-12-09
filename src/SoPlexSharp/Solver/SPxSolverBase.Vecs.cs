@@ -1,6 +1,7 @@
 // Port of spxvecs.hpp (SoPlex 9.0.0): computation of the simplex vectors.
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -9,6 +10,7 @@ public partial class SPxSolverBase<R>
     /// <summary>
     /// Compute the right hand side of the feasibility vector (all non basic variables at their bounds).
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void ComputeFrhs()
     {
         if (Rep == Representation.Column)
@@ -117,6 +119,7 @@ public partial class SPxSolverBase<R>
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ComputeFrhsXtra()
     {
         Debug.Assert(Rep == Representation.Column);
@@ -169,6 +172,7 @@ public partial class SPxSolverBase<R>
     /// This methods subtracts A_N x_N or pi_N^T A_N from theFrhs as specified by the Status of all nonbasic
     /// variables. The values of x_N or pi_N are taken from the passed arrays.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ComputeFrhs1(VectorBase<R> ufb, VectorBase<R> lfb)
     {
         BasisDesc ds = _basis.Desc;
@@ -226,6 +230,7 @@ public partial class SPxSolverBase<R>
     /// This methods subtracts A_N x_N or pi_N^T A_N from theFrhs as specified by the Status of all nonbasic
     /// variables. The values of x_N or pi_N are taken from the passed arrays.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ComputeFrhs2(VectorBase<R> coufb, VectorBase<R> colfb)
     {
         BasisDesc ds = _basis.Desc;
@@ -369,6 +374,7 @@ public partial class SPxSolverBase<R>
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void ComputeEnterCoPrhs()
     {
         Debug.Assert(Type == SimplexType.Enter);
@@ -447,6 +453,7 @@ public partial class SPxSolverBase<R>
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void ComputeLeaveCoPrhs()
     {
         Debug.Assert(Type == SimplexType.Leave);

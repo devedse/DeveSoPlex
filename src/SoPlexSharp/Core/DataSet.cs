@@ -80,6 +80,7 @@ public class DataSet<T>
     public ref T Create() => ref Create(out _);
 
     /// <summary>removes the <paramref name="removenum"/>'th element.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Remove(int removenum)
     {
         if (Has(removenum))
@@ -112,6 +113,7 @@ public class DataSet<T>
     /// remove multiple elements: all elements with perm[i] &lt; 0 are removed; on return perm[i] is the new
     /// number of element i.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Remove(Span<int> perm)
     {
         int k, j, first = -1;
@@ -149,6 +151,7 @@ public class DataSet<T>
     }
 
     /// <summary>remove <paramref name="n"/> elements given by <paramref name="keys"/> and <paramref name="perm"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Remove(ReadOnlySpan<DataKey> keys, int n, Span<int> perm)
     {
         for (int i = Num - 1; i >= 0; --i)
@@ -164,6 +167,7 @@ public class DataSet<T>
     public void Remove(ReadOnlySpan<DataKey> keys, int n) => Remove(keys, n, new int[Num]);
 
     /// <summary>remove <paramref name="n"/> elements given by numbers <paramref name="nums"/> and <paramref name="perm"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Remove(ReadOnlySpan<int> nums, int n, Span<int> perm)
     {
         for (int i = Num - 1; i >= 0; --i)
@@ -267,6 +271,7 @@ public class DataSet<T>
     /// resets max() to <paramref name="newmax"/>. Unlike C++ (where element addresses may move and the
     /// difference is returned) element storage moves are transparent in C#; always returns 0.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public long ReMax(int newmax = 0)
     {
         newmax = newmax < Size ? Size : newmax;
@@ -293,6 +298,7 @@ public class DataSet<T>
     }
 
     /// <summary>assignment operator (element values are copied shallowly).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public DataSet<T> Assign(DataSet<T> rhs)
     {
         if (!ReferenceEquals(this, rhs))

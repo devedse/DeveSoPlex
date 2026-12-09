@@ -1,6 +1,7 @@
 // Port of soplex.hpp (SoPlex 9.0.0): internal helpers for loading, synchronizing and solving the real LP.
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -269,6 +270,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>recomputes range types from scratch using rational LP</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void RecomputeRangeTypesRational()
     {
         _rowTypes.ReSize(NumRowsRational());
@@ -358,6 +360,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>returns a constant unit vector available until destruction of the SoPlexBase class</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private UnitVectorBase<Rational> UnitVectorRational(int i)
     {
         Debug.Assert(i >= 0);

@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Text;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -992,6 +993,7 @@ public class SLUFactor<R> : CLUFactor<R>, ISLinSolver<R> where R : struct, INumb
         return th;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public SLinSolverStatus Load(SVectorBase<R>[] matrix, int dm)
     {
         Debug.Assert(dm >= 0);

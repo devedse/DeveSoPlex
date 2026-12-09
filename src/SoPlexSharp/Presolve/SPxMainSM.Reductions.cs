@@ -1,12 +1,14 @@
 // Port of spxmainsm.hpp (SoPlex 9.0.0): row/column/dual reductions, aggregation, duplicates, main loop.
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
 public sealed partial class SPxMainSM<R>
 {
     /// <summary>performs simplification steps on the rows of the LP.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private SimplifierResult SimplifyRows(SPxLPBase<R> lp, ref bool again)
     {
         // This method simplifies the rows of the LP.
@@ -475,6 +477,7 @@ public sealed partial class SPxMainSM<R>
     }
 
     /// <summary>performs simplification steps on the columns of the LP.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private SimplifierResult SimplifyCols(SPxLPBase<R> lp, ref bool again)
     {
         // This method simplifies the columns of the LP.
@@ -902,6 +905,7 @@ public sealed partial class SPxMainSM<R>
     }
 
     /// <summary>performs simplification steps on the LP based on dual concepts.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private SimplifierResult SimplifyDual(SPxLPBase<R> lp, ref bool again)
     {
         // This method simplifies LP using the following dual structures:
@@ -1112,6 +1116,7 @@ public sealed partial class SPxMainSM<R>
     }
 
     /// <summary>performs multi-aggregations of variables based upon constraint activitu.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private SimplifierResult Multiaggregation(SPxLPBase<R> lp, ref bool again)
     {
         // this simplifier eliminates rows and columns by performing multi aggregations as identified by the
@@ -1345,6 +1350,7 @@ public sealed partial class SPxMainSM<R>
     }
 
     /// <summary>removes duplicate rows.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private SimplifierResult DuplicateRows(SPxLPBase<R> lp, ref bool again)
     {
         // This method simplifies the LP by removing duplicate rows
@@ -1672,6 +1678,7 @@ public sealed partial class SPxMainSM<R>
     }
 
     /// <summary>removes duplicate columns</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private SimplifierResult DuplicateCols(SPxLPBase<R> lp, ref bool again)
     {
         // This method simplifies the LP by removing duplicate columns
@@ -1983,6 +1990,7 @@ public sealed partial class SPxMainSM<R>
     }
 
     /// <summary>handles the fixing of a variable. correctIdx is true iff the index mapping has to be updated.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void FixColumn(SPxLPBase<R> lp, int j, bool correctIdx = true)
     {
         Debug.Assert(Spx.EQrel(lp.Lower(j), lp.Upper(j), Feastol()));
@@ -2050,6 +2058,7 @@ public sealed partial class SPxMainSM<R>
         _hist.Add(new FixVariablePS(lp, this, j, lp.Lower(j), _tolerances, correctIdx));
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void PrintLpStatistics(SPxLPBase<R> lp, string prefix)
     {
         if (spxout != null && spxout.Begin(SPxOut.Verbosity.Info2, out var old))
@@ -2085,6 +2094,7 @@ public sealed partial class SPxMainSM<R>
     }
 
     /// <summary>simplify SPxLP lp</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override SimplifierResult Simplify(SPxLPBase<R> lp, double remainingTime, bool keepbounds = false,
         uint seed = 0)
     {
@@ -2280,6 +2290,7 @@ public sealed partial class SPxMainSM<R>
     }
 
     /// <summary>reconstructs an optimal solution for the unsimplified LP.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override void Unsimplify(VectorBase<R> x, VectorBase<R> y, VectorBase<R> s, VectorBase<R> r,
         ReadOnlySpan<VarStatus> rows, ReadOnlySpan<VarStatus> cols, bool isOptimal = true)
     {

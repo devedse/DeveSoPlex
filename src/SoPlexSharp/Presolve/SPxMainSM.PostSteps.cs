@@ -1,6 +1,7 @@
 // Port of the post-solve steps of spxmainsm.h/.hpp (SoPlex 9.0.0).
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -110,6 +111,7 @@ public sealed partial class SPxMainSM<R>
         private readonly DSVectorBase<R> _row = new(lp.RowVector(i));
         private readonly R _rowObj = lp.RowObj(i);
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public override void Execute(VectorBase<R> x, VectorBase<R> y, VectorBase<R> s, VectorBase<R> r,
             DataArray<VarStatus> cStatus, DataArray<VarStatus> rStatus, bool isOptimal)
         {
@@ -211,6 +213,7 @@ public sealed partial class SPxMainSM<R>
             _rowObj = lp.RowObj(i);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public override void Execute(VectorBase<R> x, VectorBase<R> y, VectorBase<R> s, VectorBase<R> r,
             DataArray<VarStatus> cStatus, DataArray<VarStatus> rStatus, bool isOptimal)
         {
@@ -441,6 +444,7 @@ public sealed partial class SPxMainSM<R>
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public override void Execute(VectorBase<R> x, VectorBase<R> y, VectorBase<R> s, VectorBase<R> r,
             DataArray<VarStatus> cStatus, DataArray<VarStatus> rStatus, bool isOptimal)
         {
@@ -567,6 +571,7 @@ public sealed partial class SPxMainSM<R>
             simplifier.AddObjoffset(_val * lp.Obj(_j));
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public override void Execute(VectorBase<R> x, VectorBase<R> y, VectorBase<R> s, VectorBase<R> r,
             DataArray<VarStatus> cStatus, DataArray<VarStatus> rStatus, bool isOptimal)
         {
@@ -686,6 +691,7 @@ public sealed partial class SPxMainSM<R>
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public override void Execute(VectorBase<R> x, VectorBase<R> y, VectorBase<R> s, VectorBase<R> r,
             DataArray<VarStatus> cStatus, DataArray<VarStatus> rStatus, bool isOptimal)
         {
@@ -1054,6 +1060,7 @@ public sealed partial class SPxMainSM<R>
             simplifier.AddObjoffset(_lRhs * (lp.Obj(_j) / _row[_j]));
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public override void Execute(VectorBase<R> x, VectorBase<R> y, VectorBase<R> s, VectorBase<R> r,
             DataArray<VarStatus> cStatus, DataArray<VarStatus> rStatus, bool isOptimal)
         {
@@ -1161,6 +1168,7 @@ public sealed partial class SPxMainSM<R>
             _col = new DSVectorBase<R>(lp.ColVector(k));
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public override void Execute(VectorBase<R> x, VectorBase<R> y, VectorBase<R> s, VectorBase<R> r,
             DataArray<VarStatus> cStatus, DataArray<VarStatus> rStatus, bool isOptimal)
         {
@@ -1254,6 +1262,7 @@ public sealed partial class SPxMainSM<R>
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public override void Execute(VectorBase<R> x, VectorBase<R> y, VectorBase<R> s, VectorBase<R> r,
             DataArray<VarStatus> cStatus, DataArray<VarStatus> rStatus, bool isOptimal)
         {
@@ -1393,6 +1402,7 @@ public sealed partial class SPxMainSM<R>
             _perm = perm.AsSpan().ToArray();
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public override void Execute(VectorBase<R> x, VectorBase<R> y, VectorBase<R> s, VectorBase<R> r,
             DataArray<VarStatus> cStatus, DataArray<VarStatus> rStatus, bool isOptimal)
         {
@@ -1654,6 +1664,7 @@ public sealed partial class SPxMainSM<R>
             Debug.Assert(_row[_j] != R.Zero);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public override void Execute(VectorBase<R> x, VectorBase<R> y, VectorBase<R> s, VectorBase<R> r,
             DataArray<VarStatus> cStatus, DataArray<VarStatus> rStatus, bool isOptimal)
         {
@@ -1796,6 +1807,7 @@ public sealed partial class SPxMainSM<R>
             simplifier.AddObjoffset(_obj * _const / _row[_j]);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public override void Execute(VectorBase<R> x, VectorBase<R> y, VectorBase<R> s, VectorBase<R> r,
             DataArray<VarStatus> cStatus, DataArray<VarStatus> rStatus, bool isOptimal)
         {

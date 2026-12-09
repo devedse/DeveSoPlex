@@ -2145,6 +2145,7 @@ public partial class CLUFactor<R>
     }
 
     /// <summary>prepares the heap of permuted row indices of the nonzeros in rhs (forest version)</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int PrepareRightHeap(R eps, R[] rhs, int[] ridx, int rn, R[]? forest, ref int forestNum, int[]? forestIdx)
     {
         R x;

@@ -2,6 +2,7 @@
 // solve, rational factorization and rational reconstruction.
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -349,6 +350,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>restores objective, bounds, and sides of real LP</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void RestoreLPReal()
     {
         if (GetIntParam(IntParam.SyncMode) == SoPlexConst.SyncModeManual)
@@ -874,6 +876,7 @@ public partial class SoPlexBase<R>
 
     /// <summary>transforms LP to feasibility problem by removing the objective function, shifting variables, and
     /// homogenizing the right-hand side</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void TransformFeasibility()
     {
         spxout.Info1("Setting up LP to test for feasibility.\n");
@@ -1075,6 +1078,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>undoes transformation to feasibility problem</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void UntransformFeasibility(SolBase<Rational> sol, bool infeasible)
     {
         _statistics.TransformTime.Start();
@@ -1694,6 +1698,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>computes rational inverse of basis matrix as defined by _rationalLUSolverBind</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ComputeBasisInverseRationalInternal()
     {
         Debug.Assert(_rationalLUSolver.Status() == SLinSolverStatus.Unloaded || _rationalLUSolver.Status() == SLinSolverStatus.Time);
@@ -1745,6 +1750,7 @@ public partial class SoPlexBase<R>
             GetBoolParam(BoolParam.RatFacJump));
 
     /// <summary>factorizes rational basis matrix in column representation</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void FactorizeColumnRational(SolBase<Rational> sol, DataArray<VarStatus> basisStatusRows, DataArray<VarStatus> basisStatusCols,
         ref bool stoppedTime, ref bool stoppedIter, ref bool error, out bool optimal, bool forceSolutionUpdate)
     {
@@ -2173,6 +2179,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>attempts rational reconstruction of primal-dual solution</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private bool ReconstructSolutionRational(SolBase<Rational> sol, DataArray<VarStatus> basisStatusRows,
         DataArray<VarStatus> basisStatusCols, Rational denomBoundSquared)
     {

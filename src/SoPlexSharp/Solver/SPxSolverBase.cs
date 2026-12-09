@@ -813,6 +813,7 @@ public partial class SPxSolverBase<R> : SPxLPBase<R> where R : struct, INumber<R
     }
 
     /// <summary>reset dimensions of vectors according to loaded LP.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected virtual void ReDim()
     {
         int newsize = NCols > NRows ? NCols : NRows;
@@ -962,6 +963,7 @@ public partial class SPxSolverBase<R> : SPxLPBase<R> where R : struct, INumber<R
     }
 
     /// <summary>maximal infeasibility of basis</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual R MaxInfeas()
     {
         R inf = R.Zero;
@@ -1015,6 +1017,7 @@ public partial class SPxSolverBase<R> : SPxLPBase<R> where R : struct, INumber<R
     }
 
     /// <summary>check for violations above tol and immediately return false w/o checking the remaining values</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual bool NoViols(R tol)
     {
         Debug.Assert(tol >= R.Zero);
@@ -1058,6 +1061,7 @@ public partial class SPxSolverBase<R> : SPxLPBase<R> where R : struct, INumber<R
 
     /// <summary>Compute part of objective value. This method is called from value() in order to compute the part
     /// of the objective value resulting from nonbasic variables for COLUMN Representation.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected R NonbasicValue()
     {
         int i;
@@ -1841,6 +1845,7 @@ public partial class SPxSolverBase<R> : SPxLPBase<R> where R : struct, INumber<R
     }
 
     /// <summary>get current basis, and return solver status.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public SPxSolverStatus GetBasis(Span<VarStatus> rows, Span<VarStatus> cols, int rowsSize = -1, int colsSize = -1)
     {
         BasisDesc d = _basis.Desc;
@@ -1915,6 +1920,7 @@ public partial class SPxSolverBase<R> : SPxLPBase<R> where R : struct, INumber<R
     }
 
     /// <summary>set the lp solver's basis.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void SetBasis(ReadOnlySpan<VarStatus> pRows, ReadOnlySpan<VarStatus> pCols)
     {
         if (_basis.Status == SPxBasisStatus.NoProblem)

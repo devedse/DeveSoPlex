@@ -374,6 +374,7 @@ public partial class CLUFactorRational
     // Factorization helpers
     // -------------------------------------------------------------------------------------------
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void InitPerm()
     {
         for (int i = 0; i < _thedim; ++i)
@@ -609,6 +610,7 @@ public partial class CLUFactorRational
     }
 
     /// <summary>Make column col of fac large enough to hold len nonzeros.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void RemaxCol(int pCol, int len)
     {
         Debug.Assert(_uColMax[pCol] < len);
@@ -1276,6 +1278,7 @@ public partial class CLUFactorRational
     // Factorization
     // -------------------------------------------------------------------------------------------
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void InitFactorMatrix(SVectorBase<Rational>[] vec)
     {
         Rational x;
@@ -1460,6 +1463,7 @@ public partial class CLUFactorRational
     }
 
     /// <summary>Remove column singletons</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ColSingletons()
     {
         int i, j, k, n;
@@ -1534,6 +1538,7 @@ public partial class CLUFactorRational
     }
 
     /// <summary>Remove row singletons</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void RowSingletons()
     {
         Rational pval;
@@ -2024,6 +2029,7 @@ public partial class CLUFactorRational
     }
 
     /// <summary>Perform L and update loop for row r</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int UpdateRow(int r, int lv, int prow, int pcol, Rational pval)
     {
         int fill;
@@ -2131,6 +2137,7 @@ public partial class CLUFactorRational
     }
 
     /// <summary>Eliminate pivot element</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void EliminatePivot(int prow, int pos)
     {
         int i, j, k, m = -1;
@@ -2281,6 +2288,7 @@ public partial class CLUFactorRational
     }
 
     /// <summary>Setup the column values from the row file</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int SetupColVals()
     {
         int i;
@@ -2326,6 +2334,7 @@ public partial class CLUFactorRational
     }
 
     /// <summary>Setup the row representation of L (SOPLEX_WITH_L_ROWS)</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void SetupRowVals()
     {
         int i, j, k, m;

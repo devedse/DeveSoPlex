@@ -612,6 +612,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     public virtual void RemoveRows(Span<int> perm) => DoRemoveRows(perm);
 
     /// <summary>Removes <paramref name="n"/> rows with identifiers <paramref name="id"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void RemoveRows(ReadOnlySpan<SPxRowId> id, int n, Span<int> perm = default)
     {
         if (perm.IsEmpty)
@@ -630,6 +631,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Removes <paramref name="n"/> rows with numbers <paramref name="nums"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void RemoveRows(ReadOnlySpan<int> nums, int n, Span<int> perm = default)
     {
         if (perm.IsEmpty)
@@ -686,6 +688,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     public virtual void RemoveCols(Span<int> perm) => DoRemoveCols(perm);
 
     /// <summary>Removes <paramref name="n"/> columns with identifiers <paramref name="id"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void RemoveCols(ReadOnlySpan<SPxColId> id, int n, Span<int> perm = default)
     {
         if (perm.IsEmpty)
@@ -704,6 +707,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Removes <paramref name="n"/> columns with numbers <paramref name="nums"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void RemoveCols(ReadOnlySpan<int> nums, int n, Span<int> perm = default)
     {
         if (perm.IsEmpty)
@@ -889,6 +893,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     public virtual void ChangeObj(SPxColId id, R newVal, bool scale = false) => ChangeObj(Number(id), newVal, scale);
 
     /// <summary>Changes objective vector to <paramref name="newObj"/> (maximization form).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void ChangeMaxObj(VectorBase<R> newObj, bool scale = false)
     {
         Debug.Assert(MaxObj().Dim == newObj.Dim);
@@ -921,6 +926,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     public virtual void ChangeMaxObj(SPxColId id, R newVal, bool scale = false) => ChangeMaxObj(Number(id), newVal, scale);
 
     /// <summary>Changes vector of lower bounds to <paramref name="newLower"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void ChangeLower(VectorBase<R> newLower, bool scale = false)
     {
         Debug.Assert(Lower().Dim == newLower.Dim);
@@ -953,6 +959,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     public virtual void ChangeLower(SPxColId id, R newLower, bool scale = false) => ChangeLower(Number(id), newLower, scale);
 
     /// <summary>Changes vector of upper bounds to <paramref name="newUpper"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void ChangeUpper(VectorBase<R> newUpper, bool scale = false)
     {
         Debug.Assert(Upper().Dim == newUpper.Dim);
@@ -1009,6 +1016,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
         => ChangeBounds(Number(id), newLower, newUpper, scale);
 
     /// <summary>Changes left hand side vector for constraints to <paramref name="newLhs"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void ChangeLhs(VectorBase<R> newLhs, bool scale = false)
     {
         Debug.Assert(Lhs().Dim == newLhs.Dim);
@@ -1041,6 +1049,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     public virtual void ChangeLhs(SPxRowId id, R newLhs, bool scale = false) => ChangeLhs(Number(id), newLhs, scale);
 
     /// <summary>Changes right hand side vector for constraints to <paramref name="newRhs"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void ChangeRhs(VectorBase<R> newRhs, bool scale = false)
     {
         Debug.Assert(Rhs().Dim == newRhs.Dim);
@@ -1272,6 +1281,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     // -------------------------------------------------------------------------------------------
 
     /// <summary>Computes activity of the rows for a given primal vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void ComputePrimalActivity(VectorBase<R> primal, VectorBase<R> activity, bool unscaled = true)
     {
         int ncols = NCols;
@@ -1328,6 +1338,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Computes activity of a single row for a given primal vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual R ComputePrimalActivity(int i, VectorBase<R> primal, bool unscaled = true)
     {
         int ncols = NCols;
@@ -1376,6 +1387,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Computes activity of the rows <paramref name="ids"/> for a given primal vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void ComputePrimalActivity(IReadOnlyList<int> ids, VectorBase<R> primal, VectorBase<R> activity, bool unscaled = true)
     {
         int ncols = NCols;
@@ -1444,6 +1456,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Updates activity of the rows for a given primal vector; activity does not need to be zero.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void AddPrimalActivity(SVectorBase<R> primal, VectorBase<R> activity)
     {
         if (activity.Dim != NRows)
@@ -1629,6 +1642,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Updates "dual" activity of the columns for a given sparse dual vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void AddDualActivity(SVectorBase<R> dual, VectorBase<R> activity)
     {
         if (activity.Dim != NCols)
@@ -1642,6 +1656,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Updates "dual" activity of the columns for a given dense dual vector (activity -= y^T A).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void SubDualActivity(VectorBase<R> dual, VectorBase<R> activity)
     {
         if (dual.Dim != NRows)
@@ -1947,6 +1962,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     protected internal SVectorBase<R> RowVectorW(int i) => _rows[i];
 
     /// <summary>Internal helper method to remove row <paramref name="j"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected virtual void DoRemoveRow(int j)
     {
         SVectorBase<R> vec = RowVector(j);
@@ -1979,6 +1995,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Internal helper method to remove rows.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected virtual void DoRemoveRows(Span<int> perm)
     {
         int j = NCols;
@@ -2000,6 +2017,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Internal helper method to remove column <paramref name="j"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected virtual void DoRemoveCol(int j)
     {
         SVectorBase<R> vec = ColVector(j);
@@ -2034,6 +2052,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Internal helper method to remove columns.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected virtual void DoRemoveCols(Span<int> perm)
     {
         int nrows = NRows;
@@ -2061,6 +2080,7 @@ public partial class SPxLPBase<R> where R : struct, INumber<R>
     protected virtual void AddedCols(int newcols) { }
 
     /// <summary>adds the last <paramref name="n"/> vectors of <paramref name="addset"/> transposed to <paramref name="set"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected void Added2Set(SVSetBase<R> set, SVSetBase<R> addset, int n)
     {
         if (n == 0)

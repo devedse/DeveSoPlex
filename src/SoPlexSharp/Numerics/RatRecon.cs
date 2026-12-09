@@ -2,6 +2,7 @@
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -9,6 +10,7 @@ namespace SoPlexSharp;
 public static class RatRecon
 {
     /// <summary>integer square root (floor), as boost::multiprecision sqrt on mpz integers</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static BigInteger ISqrt(BigInteger n)
     {
         Debug.Assert(n.Sign >= 0);
@@ -33,6 +35,7 @@ public static class RatRecon
 
     /// <summary>this reconstruct method returns the closest rational within the bound and does not need a
     /// denominator bound; returns false if the common denominator exceeds the bound</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static bool Reconstruct(VectorBase<Rational> resvec, BigInteger[] xnum, BigInteger denom, int dim,
         Rational denomBoundSquared, DIdxSet? indexSet = null)
     {
@@ -150,6 +153,7 @@ public static class RatRecon
     }
 
     /// <summary>reconstruct a rational vector</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static bool ReconstructVector(VectorBase<Rational> input, Rational denomBoundSquared, DIdxSet? indexSet = null)
     {
         int dim = input.Dim;

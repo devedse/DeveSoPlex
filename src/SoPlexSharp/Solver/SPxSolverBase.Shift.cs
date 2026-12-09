@@ -12,6 +12,7 @@ public partial class SPxSolverBase<R>
         => Num<R>.From(Random.Next(Num<R>.ToDouble(minrandom), Num<R>.ToDouble(maxrandom)));
 
     /// <summary>Perform initial shifting to optain an feasible or pricable basis (entering algorithm).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void ShiftFvec()
     {
         /* the allowed tolerance is (rep() == COLUMN) ? feastol() : opttol() because theFvec is the primal
@@ -57,6 +58,7 @@ public partial class SPxSolverBase<R>
     }
 
     /// <summary>Perform initial shifting to optain an feasible or pricable basis (leaving algorithm).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void ShiftPvec()
     {
         /* the allowed tolerance is (rep() == ROW) ? feastol() : opttol() because thePvec is the primal
@@ -132,6 +134,7 @@ public partial class SPxSolverBase<R>
     // Perturbation
     // -----------------------------------------------------------------------------------------------------------
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected void PerturbMin(UpdateVector<R> uvec, VectorBase<R> pLow, VectorBase<R> pUp, R eps, R pDelta,
         int start = 0, int incr = 1)
     {
@@ -205,6 +208,7 @@ public partial class SPxSolverBase<R>
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected void PerturbMax(UpdateVector<R> uvec, VectorBase<R> pLow, VectorBase<R> pUp, R eps, R pDelta,
         int start = 0, int incr = 1)
     {
@@ -292,6 +296,7 @@ public partial class SPxSolverBase<R>
         PerturbMax(FVec(), LbBound(), UbBound(), Num<R>.From(Epsilon()), EnterTol());
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected R PerturbMin(UpdateVector<R> uvec, VectorBase<R> pLow, VectorBase<R> pUp, R eps, R pDelta,
         DescStatus[] stat, int start, int incr)
     {
@@ -365,6 +370,7 @@ public partial class SPxSolverBase<R>
         return lTheShift;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     protected R PerturbMax(UpdateVector<R> uvec, VectorBase<R> pLow, VectorBase<R> pUp, R eps, R pDelta,
         DescStatus[] stat, int start, int incr)
     {
@@ -457,6 +463,7 @@ public partial class SPxSolverBase<R>
     }
 
     /// <summary>remove shift as much as possible.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void UnShift()
     {
         spxout?.Msg(SPxOut.Verbosity.Info3, "DSHIFT07 = unshifting ...\n");

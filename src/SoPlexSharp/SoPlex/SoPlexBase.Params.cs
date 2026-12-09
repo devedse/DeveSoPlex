@@ -2,6 +2,7 @@
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
 using System.Text;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -692,6 +693,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>sets parameter settings; returns true on success</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public bool SetSettings(SoPlexSettings newSettings, bool init = true)
     {
         Debug.Assert(init || IsConsistent());

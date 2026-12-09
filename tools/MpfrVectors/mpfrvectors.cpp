@@ -123,6 +123,55 @@ int main(int argc, char** argv)
       double d = mpfr_get_d(a, MPFR_RNDN);
       printf("getd"); put(a); printf(" %a\n", d);
    }
+
+   // ties with a sticky part (appended, so the vectors above do not change): b = +-(half ulp of a at precision pr)
+   // +- a tiny part k bits below it, operands and result at the same precision; for large k the tiny part lies below
+   // the guard bits of a - b and decides the rounding of exact-looking ties
+   for(int op = 0; op < 2; op++)
+   {
+      for(int i = 0; i < count; i++)
+      {
+         long pa = precs[rng() % np];
+         long pr = pa;
+         int spread = rng() % 2 ? 3 : 70;
+         rnd(a, pa, -spread, spread);
+         long k = 2 + (long)(rng() % (unsigned long)(pa - 3)); // b = 2^E +- 2^(E-k) is exact at precision pa
+         mpfr_t t; mpfr_init2(t, 2);
+         mpfr_set_prec(b, pa);
+         mpfr_set_ui_2exp(b, 1, mpfr_get_exp(a) - pr - 1, MPFR_RNDN);
+         mpfr_set_ui_2exp(t, 1, mpfr_get_exp(a) - pr - 1 - k, MPFR_RNDN);
+         if(rng() & 1) mpfr_sub(b, b, t, MPFR_RNDN); else mpfr_add(b, b, t, MPFR_RNDN);
+         mpfr_clear(t);
+         if(rng() & 1) mpfr_neg(b, b, MPFR_RNDN);
+         mpfr_set_prec(r, pr);
+         if(op == 0) mpfr_add(r, a, b, MPFR_RNDN); else mpfr_sub(r, a, b, MPFR_RNDN);
+         printf("%s", ops[op]); put(a); put(b); put(r); printf("\n");
+      }
+   }
+
+   // partial cancellation (appended as well): b = -a +- 2^(E-k) at the precision of a, so that a + b (or a - (-b))
+   // loses about k leading bits; covers every amount of cancellation up to the full precision
+   for(int op = 0; op < 2; op++)
+   {
+      for(int i = 0; i < count; i++)
+      {
+         long pa = precs[rng() % np];
+         long pr = rng() % 4 == 0 ? precs[rng() % np] : pa;
+         int spread = rng() % 2 ? 3 : 70;
+         rnd(a, pa, -spread, spread);
+         long k = 1 + (long)(rng() % (unsigned long)pa);
+         mpfr_t t; mpfr_init2(t, 2);
+         mpfr_set_ui_2exp(t, 1, mpfr_get_exp(a) - k, MPFR_RNDN);
+         if(rng() & 1) mpfr_neg(t, t, MPFR_RNDN);
+         mpfr_set_prec(b, pa);
+         mpfr_sub(b, t, a, MPFR_RNDN); // b = -a + t (rounded to pa bits if the exponent changes)
+         if(op == 1) mpfr_neg(b, b, MPFR_RNDN);
+         mpfr_set_prec(r, pr);
+         if(op == 0) mpfr_add(r, a, b, MPFR_RNDN); else mpfr_sub(r, a, b, MPFR_RNDN);
+         printf("%s", ops[op]); put(a); put(b); put(r); printf("\n");
+      }
+   }
+
    mpq_clear(q);
    mpfr_clears(a, b, r, (mpfr_ptr)0);
    return 0;

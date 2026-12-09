@@ -31,6 +31,7 @@ internal struct BigFloatLimbs
 /// in <c>ceil(prec/64)</c> limbs (the unused low bits are zero). <c>default(BigFloat)</c> is +0.
 /// </summary>
 [DebuggerDisplay("{ToString(),nq}")]
+[SkipLocalsInit]
 public readonly struct BigFloat :
     INumber<BigFloat>,
     ISignedNumber<BigFloat>,
@@ -117,7 +118,8 @@ public readonly struct BigFloat :
         if (mant.Length <= InlineLimbs)
         {
             BigFloatLimbs l = default;
-            mant.CopyTo(l);
+            for (int k = 0; k < mant.Length; k++)
+                l[k] = mant[k];
             _inl = l;
             _big = null;
         }
@@ -474,6 +476,7 @@ public readonly struct BigFloat :
     /// below it to <paramref name="prec"/> bits (round to nearest, ties to even) into <paramref name="dst"/> (length
     /// LimbCount(prec)); returns true if rounding carried out of the top bit (exponent must be incremented; the
     /// mantissa is then 0.1000...)</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static bool RoundInto(ReadOnlySpan<ulong> src, bool sticky, int prec, Span<ulong> dst)
     {
         int n = dst.Length;
@@ -558,6 +561,7 @@ public readonly struct BigFloat :
     }
 
     /// <summary>number of leading zero bits of a limb array (little endian)</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static int LeadingZeros(ReadOnlySpan<ulong> x)
     {
         for (int i = x.Length - 1; i >= 0; i--)
@@ -570,6 +574,7 @@ public readonly struct BigFloat :
     }
 
     /// <summary>shifts the limb array left by <paramref name="s"/> bits in place (bits shifted out are lost)</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ShiftLeft(Span<ulong> x, int s)
     {
         if (s == 0)
@@ -594,6 +599,7 @@ public readonly struct BigFloat :
 
     /// <summary>ORs <paramref name="src"/> into <paramref name="dst"/> such that bit 0 of src lands at bit
     /// <paramref name="bitPos"/> of dst (may be negative); returns true if nonzero bits fall below bit 0</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static bool PlaceShifted(ReadOnlySpan<ulong> src, Span<ulong> dst, int bitPos)
     {
         bool sticky = false;
@@ -635,6 +641,7 @@ public readonly struct BigFloat :
     }
 
     /// <summary>compares the magnitudes of two finite nonzero values</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static int CompareMagnitude(in BigFloat a, in BigFloat b)
     {
         if (a._exp != b._exp)
@@ -671,6 +678,7 @@ public readonly struct BigFloat :
     private static BigFloat AddSub(in BigFloat a, in BigFloat b, bool negateB) => AddSub(a, b, negateB, ResultPrec(a._prec, b._prec));
 
     /// <summary>a + b (or a - b) correctly rounded to p bits</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal static BigFloat AddSub(in BigFloat a, in BigFloat b, bool negateB, int p)
     {
         bool sa = a.Neg, sb = b.Neg ^ negateB;
@@ -709,6 +717,12 @@ public readonly struct BigFloat :
         long dl = (long)x._exp - y._exp;
         ReadOnlySpan<ulong> X = x.Limbs, Y = y.Limbs;
         int np = LimbCount(p);
+        if (X.Length == np && Y.Length == np && np <= InlineLimbs && dl < 64L * (np + 1))
+        {
+            return np == 3
+                ? AddSub3(X[0], X[1], X[2], Y[0], Y[1], Y[2], (int)dl, sx == sy, p, x._exp, sx)
+                : AddSubSmall(X, Y, (int)dl, sx == sy, np, p, x._exp, sx);
+        }
         int w = Math.Max(Math.Max(X.Length, Y.Length), np) + 2;
 
         // y is far below the rounding position of x: only its sign matters (as a sticky contribution)
@@ -716,8 +730,9 @@ public readonly struct BigFloat :
             return AddTiny(x, sx, sx == sy, p);
 
         int d = (int)dl;
-        Span<ulong> W = w <= 64 ? stackalloc ulong[w] : new ulong[w];
-        Span<ulong> T = w <= 64 ? stackalloc ulong[w] : new ulong[w];
+        Span<ulong> W = w <= InlineLimbs + 2 ? stackalloc ulong[InlineLimbs + 2].Slice(0, w) : w <= 64 ? stackalloc ulong[w] : new ulong[w];
+        Span<ulong> T = w <= InlineLimbs + 2 ? stackalloc ulong[InlineLimbs + 2].Slice(0, w) : w <= 64 ? stackalloc ulong[w] : new ulong[w];
+
         W.Clear();
         T.Clear();
 
@@ -725,16 +740,20 @@ public readonly struct BigFloat :
         X.CopyTo(W.Slice(w - 1 - X.Length));
         bool sticky = PlaceShifted(Y, T, 64 * (w - 1 - Y.Length) - d);
 
+        ref ulong wr = ref MemoryMarshal.GetReference(W);
+        ref ulong tr = ref MemoryMarshal.GetReference(T);
         if (sx == sy)
         {
             ulong carry = 0;
             for (int i = 0; i < w; i++)
             {
-                ulong s1 = W[i] + T[i];
-                ulong c1 = s1 < W[i] ? 1UL : 0UL;
+                ref ulong wi = ref Unsafe.Add(ref wr, i);
+                ulong wv = wi;
+                ulong s1 = wv + Unsafe.Add(ref tr, i);
+                ulong c1 = s1 < wv ? 1UL : 0UL;
                 ulong s2 = s1 + carry;
                 ulong c2 = s2 < s1 ? 1UL : 0UL;
-                W[i] = s2;
+                wi = s2;
                 carry = c1 + c2;
             }
         }
@@ -743,11 +762,13 @@ public readonly struct BigFloat :
             ulong borrow = 0;
             for (int i = 0; i < w; i++)
             {
-                ulong d1 = W[i] - T[i];
-                ulong b1 = W[i] < T[i] ? 1UL : 0UL;
+                ref ulong wi = ref Unsafe.Add(ref wr, i);
+                ulong wv = wi, tv = Unsafe.Add(ref tr, i);
+                ulong d1 = wv - tv;
+                ulong b1 = wv < tv ? 1UL : 0UL;
                 ulong d2 = d1 - borrow;
                 ulong b2 = d1 < borrow ? 1UL : 0UL;
-                W[i] = d2;
+                wi = d2;
                 borrow = b1 + b2;
             }
 
@@ -769,10 +790,465 @@ public readonly struct BigFloat :
         Debug.Assert(lz < 64 * w);
         ShiftLeft(W, lz);
         long exp = (long)x._exp + 64 - lz;
-        Span<ulong> r = np <= 64 ? stackalloc ulong[np] : new ulong[np];
+        Span<ulong> r = np <= InlineLimbs ? stackalloc ulong[InlineLimbs].Slice(0, np) : np <= 64 ? stackalloc ulong[np] : new ulong[np];
         if (RoundInto(W, sticky, p, r))
             exp++;
         return MakeChecked(r, exp, p, sx);
+    }
+
+    /// <summary>
+    /// |x| + |y| (<paramref name="add"/>) or |x| - |y| for |x| &gt;= |y| &gt; 0, where x, y and the result have the same
+    /// number n &lt;= InlineLimbs of limbs and y is shifted right by d &lt; 64 (n + 1) bits relative to x; correctly
+    /// rounded to p bits. Works on n + 1 limbs: one guard limb below the mantissa plus a sticky bit for the bits of
+    /// y below it (as the general path).
+    /// </summary>
+    private static BigFloat AddSubSmall(ReadOnlySpan<ulong> X, ReadOnlySpan<ulong> Y, int d, bool add, int n, int p, long ex, bool neg)
+    {
+        Span<ulong> buf = stackalloc ulong[InlineLimbs + 1];
+        ref ulong s0 = ref MemoryMarshal.GetReference(buf);
+        ref ulong xr = ref MemoryMarshal.GetReference(X);
+        ref ulong yr = ref MemoryMarshal.GetReference(Y);
+        int ls = d >> 6, bs = d & 63;
+
+        // y extended by a zero guard limb: ye(k) = Y[k - 1] for 1 <= k <= n, else 0; aligned limb k of y >> d is
+        // (ye(k + ls) >> bs) | (ye(k + ls + 1) << (64 - bs)); everything below limb 0 only matters as sticky bit
+        bool sticky = false;
+        for (int j = 1; j < ls; j++)
+        {
+            if (Unsafe.Add(ref yr, j - 1) != 0)
+            {
+                sticky = true;
+                break;
+            }
+        }
+
+        if (ls >= 1 && bs > 0 && (Unsafe.Add(ref yr, ls - 1) & ((1UL << bs) - 1)) != 0)
+            sticky = true;
+
+        ulong carry = 0;
+        for (int k = 0; k <= n; k++)
+        {
+            int j = k + ls; // ye index of the low part
+            ulong lo = (uint)(j - 1) < (uint)n ? Unsafe.Add(ref yr, j - 1) : 0;
+            ulong t = bs == 0 ? lo : (lo >> bs) | ((uint)j < (uint)n ? Unsafe.Add(ref yr, j) << (64 - bs) : 0);
+            ulong w = k == 0 ? 0 : Unsafe.Add(ref xr, k - 1);
+            ref ulong sk = ref Unsafe.Add(ref s0, k);
+            if (add)
+            {
+                ulong s1 = w + t;
+                ulong c1 = s1 < w ? 1UL : 0UL;
+                ulong s2 = s1 + carry;
+                carry = c1 + (s2 < s1 ? 1UL : 0UL);
+                sk = s2;
+            }
+            else
+            {
+                ulong d1 = w - t;
+                ulong b1 = w < t ? 1UL : 0UL;
+                ulong d2 = d1 - carry;
+                carry = b1 + (d1 < carry ? 1UL : 0UL);
+                sk = d2;
+            }
+        }
+
+        long exp = ex;
+        if (add)
+        {
+            if (carry != 0)
+            {
+                // shift right by one bit; the carry becomes the top bit, the lowest bit joins the sticky bit
+                sticky |= (s0 & 1) != 0;
+                for (int k = 0; k < n; k++)
+                    Unsafe.Add(ref s0, k) = (Unsafe.Add(ref s0, k) >> 1) | (Unsafe.Add(ref s0, k + 1) << 63);
+                Unsafe.Add(ref s0, n) = (Unsafe.Add(ref s0, n) >> 1) | (1UL << 63);
+                exp++;
+            }
+        }
+        else
+        {
+            Debug.Assert(carry == 0);
+            if (sticky)
+            {
+                // the exact difference lies strictly between S - 1 and S (in units of the last bit of the guard limb)
+                for (int k = 0; k <= n; k++)
+                {
+                    ref ulong sk = ref Unsafe.Add(ref s0, k);
+                    ulong old = sk;
+                    sk = old - 1;
+                    if (old != 0)
+                        break;
+                }
+            }
+
+            Span<ulong> sv = buf.Slice(0, n + 1);
+            int lz = LeadingZeros(sv);
+            Debug.Assert(lz < 64 * (n + 1));
+            ShiftLeft(sv, lz);
+            exp -= lz;
+        }
+
+        return RoundGuarded(buf.Slice(0, n + 1), sticky, p, exp, neg);
+    }
+
+    /// <summary>
+    /// |x| +- |y| for 3 limb mantissas x2:x1:x0 &gt;= y2:y1:y0 (as values, y shifted right by d &lt; 256 bits) rounded to
+    /// p bits (129 &lt;= p &lt;= 192): <see cref="AddSubSmall"/> unrolled so that all limbs stay in registers.
+    /// </summary>
+    private static BigFloat AddSub3(ulong x0, ulong x1, ulong x2, ulong y0, ulong y1, ulong y2, int d, bool add, int p, long exp, bool neg)
+    {
+        // t3:t2:t1:t0 = (y2:y1:y0:0) >> d aligned with s3:s2:s1:s0 = x2:x1:x0:0 (s0 is the guard limb); bits of y
+        // shifted below t0 only matter as sticky bit
+        ulong t0 = 0, t1 = y0, t2 = y1, t3 = y2;
+        bool sticky = false;
+        switch (d >> 6)
+        {
+            case 1:
+                t0 = t1;
+                t1 = t2;
+                t2 = t3;
+                t3 = 0;
+                break;
+            case 2:
+                sticky = t1 != 0;
+                t0 = t2;
+                t1 = t3;
+                t2 = 0;
+                t3 = 0;
+                break;
+            case 3:
+                sticky = (t1 | t2) != 0;
+                t0 = t3;
+                t1 = 0;
+                t2 = 0;
+                t3 = 0;
+                break;
+        }
+
+        int bs = d & 63;
+        if (bs > 0)
+        {
+            sticky |= (t0 << (64 - bs)) != 0;
+            t0 = (t0 >> bs) | (t1 << (64 - bs));
+            t1 = (t1 >> bs) | (t2 << (64 - bs));
+            t2 = (t2 >> bs) | (t3 << (64 - bs));
+            t3 >>= bs;
+        }
+
+        ulong s0, s1, s2, s3, c, u;
+        if (add)
+        {
+            s0 = t0;
+            s1 = x0 + t1;
+            c = s1 < x0 ? 1UL : 0UL;
+            u = x1 + t2;
+            s2 = u + c;
+            c = (u < x1 ? 1UL : 0UL) + (s2 < u ? 1UL : 0UL);
+            u = x2 + t3;
+            s3 = u + c;
+            c = (u < x2 ? 1UL : 0UL) + (s3 < u ? 1UL : 0UL);
+            if (c != 0)
+            {
+                // shift right by one bit; the carry becomes the top bit, the lowest bit joins the sticky bit
+                sticky |= (s0 & 1) != 0;
+                s0 = (s0 >> 1) | (s1 << 63);
+                s1 = (s1 >> 1) | (s2 << 63);
+                s2 = (s2 >> 1) | (s3 << 63);
+                s3 = (s3 >> 1) | (1UL << 63);
+                exp++;
+            }
+        }
+        else
+        {
+            s0 = 0 - t0;
+            c = t0 != 0 ? 1UL : 0UL;
+            u = x0 - t1;
+            s1 = u - c;
+            c = (x0 < t1 ? 1UL : 0UL) + (u < c ? 1UL : 0UL);
+            u = x1 - t2;
+            s2 = u - c;
+            c = (x1 < t2 ? 1UL : 0UL) + (u < c ? 1UL : 0UL);
+            u = x2 - t3;
+            s3 = u - c;
+            Debug.Assert((x2 < t3 ? 1UL : 0UL) + (u < c ? 1UL : 0UL) == 0);
+            if (sticky)
+            {
+                // the exact difference lies strictly between S - 1 and S (in units of the last bit of the guard limb)
+                if (s0-- == 0 && s1-- == 0 && s2-- == 0)
+                    s3--;
+            }
+
+            // normalize: shift left by the number of leading zeros (cancellation)
+            if (s3 == 0)
+            {
+                if (s2 != 0)
+                {
+                    s3 = s2; s2 = s1; s1 = s0; s0 = 0; exp -= 64;
+                }
+                else if (s1 != 0)
+                {
+                    s3 = s1; s2 = s0; s1 = 0; s0 = 0; exp -= 128;
+                }
+                else
+                {
+                    Debug.Assert(s0 != 0);
+                    s3 = s0; s2 = 0; s1 = 0; s0 = 0; exp -= 192;
+                }
+            }
+
+            int lz = BitOperations.LeadingZeroCount(s3);
+            if (lz > 0)
+            {
+                s3 = (s3 << lz) | (s2 >> (64 - lz));
+                s2 = (s2 << lz) | (s1 >> (64 - lz));
+                s1 = (s1 << lz) | (s0 >> (64 - lz));
+                s0 <<= lz;
+                exp -= lz;
+            }
+        }
+
+        return Round3(s1, s2, s3, s0, sticky, p, exp, neg);
+    }
+
+    /// <summary>(a2:a1:a0) * (b2:b1:b0) for 3 limb mantissas rounded to p bits (129 &lt;= p &lt;= 192): the common case
+    /// of precision boosting (50 and 57 digits), unrolled so that all limbs stay in registers.</summary>
+    private static BigFloat Mul3(ulong a0, ulong a1, ulong a2, ulong b0, ulong b1, ulong b2, int p, long exp, bool neg)
+    {
+        // row a0
+        ulong h, l, c, t;
+        ulong r0, r1, r2, r3, r4, r5;
+        h = Math.BigMul(a0, b0, out r0);
+        c = h;
+        h = Math.BigMul(a0, b1, out l);
+        r1 = l + c;
+        c = h + (r1 < l ? 1UL : 0UL);
+        h = Math.BigMul(a0, b2, out l);
+        r2 = l + c;
+        r3 = h + (r2 < l ? 1UL : 0UL);
+
+        // row a1: r1..r4 += a1 * b
+        h = Math.BigMul(a1, b0, out l);
+        r1 += l;
+        c = h + (r1 < l ? 1UL : 0UL);
+        h = Math.BigMul(a1, b1, out l);
+        t = r2 + l;
+        ulong k = t < l ? 1UL : 0UL;
+        r2 = t + c;
+        k += r2 < t ? 1UL : 0UL;
+        c = h + k;
+        h = Math.BigMul(a1, b2, out l);
+        t = r3 + l;
+        k = t < l ? 1UL : 0UL;
+        r3 = t + c;
+        k += r3 < t ? 1UL : 0UL;
+        r4 = h + k;
+
+        // row a2: r2..r5 += a2 * b
+        h = Math.BigMul(a2, b0, out l);
+        r2 += l;
+        c = h + (r2 < l ? 1UL : 0UL);
+        h = Math.BigMul(a2, b1, out l);
+        t = r3 + l;
+        k = t < l ? 1UL : 0UL;
+        r3 = t + c;
+        k += r3 < t ? 1UL : 0UL;
+        c = h + k;
+        h = Math.BigMul(a2, b2, out l);
+        t = r4 + l;
+        k = t < l ? 1UL : 0UL;
+        r4 = t + c;
+        k += r4 < t ? 1UL : 0UL;
+        r5 = h + k;
+
+        // normalize (at most one leading zero bit), then round r5:r4:r3 with guard r2 and sticky r1, r0
+        bool sticky;
+        if ((r5 >> 63) == 0)
+        {
+            r5 = (r5 << 1) | (r4 >> 63);
+            r4 = (r4 << 1) | (r3 >> 63);
+            r3 = (r3 << 1) | (r2 >> 63);
+            r2 = (r2 << 1) | (r1 >> 63);
+            sticky = ((r1 << 1) | r0) != 0;
+            exp--;
+        }
+        else
+        {
+            sticky = (r1 | r0) != 0;
+        }
+
+        return Round3(r3, r4, r5, r2, sticky, p, exp, neg);
+    }
+
+    /// <summary>rounds the normalized mantissa m2:m1:m0 with guard limb g and a sticky bit for the bits below to p bits
+    /// (129 &lt;= p &lt;= 192, to nearest even) and makes the result</summary>
+    private static BigFloat Round3(ulong m0, ulong m1, ulong m2, ulong g, bool sticky, int p, long exp, bool neg)
+    {
+        Debug.Assert((m2 >> 63) == 1 && LimbCount(p) == 3);
+        int sh = 192 - p; // unused low bits of m0
+        bool round;
+        if (sh > 0)
+        {
+            round = ((m0 >> (sh - 1)) & 1) != 0;
+            sticky |= (m0 & ((1UL << (sh - 1)) - 1)) != 0 || g != 0;
+            m0 &= ~((1UL << sh) - 1);
+        }
+        else
+        {
+            round = (g >> 63) != 0;
+            sticky |= (g << 1) != 0;
+        }
+
+        if (round && (sticky || ((m0 >> sh) & 1) != 0))
+        {
+            ulong inc = 1UL << sh;
+            m0 += inc;
+            if (m0 < inc && ++m1 == 0 && ++m2 == 0)
+            {
+                // mantissa was all ones
+                m2 = 1UL << 63;
+                exp++;
+            }
+        }
+
+        if (exp > MaxExp)
+            return MakeInf(neg, p);
+        if (exp < MinExp)
+            return MakeZero(neg, p);
+        return new BigFloat(m0, m1, m2, (int)exp, p, neg);
+    }
+
+    /// <summary>finite nonzero value with a 3 limb mantissa m2:m1:m0 (normalized, unused low bits zero)</summary>
+    private BigFloat(ulong m0, ulong m1, ulong m2, int exp, int prec, bool neg)
+    {
+        BigFloatLimbs l = default;
+        l[0] = m0;
+        l[1] = m1;
+        l[2] = m2;
+        _inl = l;
+        _big = null;
+        _exp = exp;
+        _prec = prec;
+        _flags = (byte)(KindNormal | (neg ? NegFlag : 0));
+    }
+
+    /// <summary>|a| * |b| for mantissas of n &lt;= InlineLimbs limbs each, rounded to p bits with n limbs.</summary>
+    private static BigFloat MulSmall(ReadOnlySpan<ulong> A, ReadOnlySpan<ulong> B, int n, int p, long exp, bool neg)
+    {
+        Span<ulong> P = stackalloc ulong[2 * InlineLimbs];
+        ref ulong pr = ref MemoryMarshal.GetReference(P);
+        ref ulong ar = ref MemoryMarshal.GetReference(A);
+        ref ulong br = ref MemoryMarshal.GetReference(B);
+        {
+            ulong a0 = ar;
+            ulong carry = 0;
+            for (int j = 0; j < n; j++)
+            {
+                ulong hi = Math.BigMul(a0, Unsafe.Add(ref br, j), out ulong lo);
+                ulong s2 = lo + carry;
+                Unsafe.Add(ref pr, j) = s2;
+                carry = hi + (s2 < lo ? 1UL : 0UL);
+            }
+
+            Unsafe.Add(ref pr, n) = carry;
+        }
+
+        for (int i = 1; i < n; i++)
+        {
+            ulong ai = Unsafe.Add(ref ar, i);
+            ref ulong row = ref Unsafe.Add(ref pr, i);
+            ulong carry = 0;
+            for (int j = 0; j < n; j++)
+            {
+                ulong hi = Math.BigMul(ai, Unsafe.Add(ref br, j), out ulong lo);
+                ref ulong pij = ref Unsafe.Add(ref row, j);
+                ulong s = pij + lo;
+                ulong c = s < lo ? 1UL : 0UL;
+                ulong s2 = s + carry;
+                c += s2 < s ? 1UL : 0UL;
+                pij = s2;
+                carry = hi + c;
+            }
+
+            Unsafe.Add(ref row, n) = carry;
+        }
+
+        // the product of two normalized mantissas has at most one leading zero bit
+        int top = 2 * n - 1;
+        if ((Unsafe.Add(ref pr, top) >> 63) == 0)
+        {
+            for (int k = top; k > 0; k--)
+                Unsafe.Add(ref pr, k) = (Unsafe.Add(ref pr, k) << 1) | (Unsafe.Add(ref pr, k - 1) >> 63);
+            pr <<= 1;
+            exp--;
+        }
+
+        // round limbs n .. 2n-1 with guard limb n-1; the limbs below only matter as sticky bit
+        bool sticky = false;
+        for (int k = 0; k < n - 1; k++)
+        {
+            if (Unsafe.Add(ref pr, k) != 0)
+            {
+                sticky = true;
+                break;
+            }
+        }
+
+        return RoundGuarded(P.Slice(n - 1, n + 1), sticky, p, exp, neg);
+    }
+
+    /// <summary>
+    /// rounds the normalized n + 1 limbs <paramref name="s"/> (s[0] is a guard limb below the n mantissa limbs) plus
+    /// a sticky bit for the bits below to p bits (n = LimbCount(p)), to nearest even, and makes the result
+    /// </summary>
+    private static BigFloat RoundGuarded(Span<ulong> s, bool sticky, int p, long exp, bool neg)
+    {
+        int n = s.Length - 1;
+        Debug.Assert(n == LimbCount(p) && (s[n] >> 63) == 1);
+        ref ulong s0 = ref MemoryMarshal.GetReference(s);
+        ref ulong s1 = ref Unsafe.Add(ref s0, 1);
+        int sh = 64 * n - p; // unused low bits of the lowest mantissa limb
+        bool round;
+        if (sh > 0)
+        {
+            round = ((s1 >> (sh - 1)) & 1) != 0;
+            sticky |= (s1 & ((1UL << (sh - 1)) - 1)) != 0 || s0 != 0;
+            s1 &= ~((1UL << sh) - 1);
+        }
+        else
+        {
+            round = (s0 >> 63) != 0;
+            sticky |= (s0 << 1) != 0;
+        }
+
+        if (round && (sticky || ((s1 >> sh) & 1) != 0))
+        {
+            // add one ulp
+            ulong inc = 1UL << sh;
+            bool carryOut = true;
+            for (int k = 1; k <= n; k++)
+            {
+                ref ulong sk = ref Unsafe.Add(ref s0, k);
+                ulong old = sk;
+                sk = old + inc;
+                if (sk >= old)
+                {
+                    carryOut = false;
+                    break;
+                }
+
+                inc = 1;
+            }
+
+            if (carryOut)
+            {
+                // mantissa was all ones
+                for (int k = 1; k < n; k++)
+                    Unsafe.Add(ref s0, k) = 0;
+                Unsafe.Add(ref s0, n) = 1UL << 63;
+                exp++;
+            }
+        }
+
+        return MakeChecked(s.Slice(1), exp, p, neg);
     }
 
     /// <summary>x plus (or minus) a nonzero value far below the last bit of x, rounded to p bits</summary>
@@ -816,7 +1292,7 @@ public readonly struct BigFloat :
         if (p >= x._prec)
             return new BigFloat(x, neg, p);
         int np = LimbCount(p);
-        Span<ulong> r = np <= 64 ? stackalloc ulong[np] : new ulong[np];
+        Span<ulong> r = np <= InlineLimbs ? stackalloc ulong[InlineLimbs].Slice(0, np) : np <= 64 ? stackalloc ulong[np] : new ulong[np];
         long exp = x._exp;
         if (RoundInto(x.Limbs, false, p, r))
             exp++;
@@ -826,6 +1302,7 @@ public readonly struct BigFloat :
     private static BigFloat Mul(in BigFloat a, in BigFloat b) => Mul(a, b, ResultPrec(a._prec, b._prec));
 
     /// <summary>a * b correctly rounded to p bits</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal static BigFloat Mul(in BigFloat a, in BigFloat b, int p)
     {
         bool neg = a.Neg ^ b.Neg;
@@ -842,36 +1319,67 @@ public readonly struct BigFloat :
 
         ReadOnlySpan<ulong> A = a.Limbs, B = b.Limbs;
         int na = A.Length, nb = B.Length;
-        int nr = na + nb;
-        Span<ulong> P = nr <= 128 ? stackalloc ulong[nr] : new ulong[nr];
-        P.Clear();
-
-        for (int i = 0; i < na; i++)
+        if (na == nb && na <= InlineLimbs && LimbCount(p) == na)
         {
-            ulong ai = A[i];
-            if (ai == 0)
-                continue;
+            return na == 3
+                ? Mul3(A[0], A[1], A[2], B[0], B[1], B[2], p, (long)a._exp + b._exp, neg)
+                : MulSmall(A, B, na, p, (long)a._exp + b._exp, neg);
+        }
+        int nr = na + nb;
+        Span<ulong> P = nr <= 2 * InlineLimbs ? stackalloc ulong[2 * InlineLimbs] : nr <= 128 ? stackalloc ulong[nr] : new ulong[nr];
+        ref ulong pr = ref MemoryMarshal.GetReference(P);
+        ref ulong ar = ref MemoryMarshal.GetReference(A);
+        ref ulong br = ref MemoryMarshal.GetReference(B);
+
+        // schoolbook multiplication; the first row initializes P[0 .. nb]
+        {
+            ulong a0 = ar;
             ulong carry = 0;
             for (int j = 0; j < nb; j++)
             {
-                ulong hi = Math.BigMul(ai, B[j], out ulong lo);
-                ulong s = P[i + j] + lo;
+                ulong hi = Math.BigMul(a0, Unsafe.Add(ref br, j), out ulong lo);
+                ulong s2 = lo + carry;
+                Unsafe.Add(ref pr, j) = s2;
+                carry = hi + (s2 < lo ? 1UL : 0UL);
+            }
+
+            Unsafe.Add(ref pr, nb) = carry;
+        }
+
+        for (int i = 1; i < na; i++)
+        {
+            ulong ai = Unsafe.Add(ref ar, i);
+            ref ulong row = ref Unsafe.Add(ref pr, i);
+            if (ai == 0)
+            {
+                Unsafe.Add(ref row, nb) = 0;
+                continue;
+            }
+
+            ulong carry = 0;
+            for (int j = 0; j < nb; j++)
+            {
+                ulong hi = Math.BigMul(ai, Unsafe.Add(ref br, j), out ulong lo);
+                ref ulong pij = ref Unsafe.Add(ref row, j);
+                ulong s = pij + lo;
                 ulong c = s < lo ? 1UL : 0UL;
                 ulong s2 = s + carry;
                 c += s2 < s ? 1UL : 0UL;
-                P[i + j] = s2;
+                pij = s2;
                 carry = hi + c;
             }
 
-            P[i + nb] = carry;
+            Unsafe.Add(ref row, nb) = carry;
         }
+
+        P = P.Slice(0, nr);
 
         int lz = (P[nr - 1] >> 63) != 0 ? 0 : 1;
         if (lz != 0)
             ShiftLeft(P, 1);
         long exp = (long)a._exp + b._exp - lz;
         int np = LimbCount(p);
-        Span<ulong> r = np <= 64 ? stackalloc ulong[np] : new ulong[np];
+        Span<ulong> r = np <= InlineLimbs ? stackalloc ulong[InlineLimbs].Slice(0, np) : np <= 64 ? stackalloc ulong[np] : new ulong[np];
         if (RoundInto(P, false, p, r))
             exp++;
         return MakeChecked(r, exp, p, neg);
@@ -880,6 +1388,7 @@ public readonly struct BigFloat :
     private static BigFloat Div(in BigFloat a, in BigFloat b) => Div(a, b, ResultPrec(a._prec, b._prec));
 
     /// <summary>a / b correctly rounded to p bits</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal static BigFloat Div(in BigFloat a, in BigFloat b, int p)
     {
         bool neg = a.Neg ^ b.Neg;
@@ -965,7 +1474,7 @@ public readonly struct BigFloat :
         // a/b = (A<<k)/Bs * 2^(ea - 64na - k - (eb - 64*(nb + bLow)) - 64*bLow)
         long exp = (long)a._exp - 64L * na - k - b._exp + 64L * B.Length - 64L * bLow + t + 1;
         int np = LimbCount(p);
-        Span<ulong> r = np <= 64 ? stackalloc ulong[np] : new ulong[np];
+        Span<ulong> r = np <= InlineLimbs ? stackalloc ulong[InlineLimbs].Slice(0, np) : np <= 64 ? stackalloc ulong[np] : new ulong[np];
         if (RoundInto(Q, remNonZero, p, r))
             exp++;
         return MakeChecked(r, exp, p, neg);

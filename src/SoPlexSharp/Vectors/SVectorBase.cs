@@ -56,6 +56,7 @@ public class SVectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Position of index <paramref name="i"/> (-1 if not present).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public int Pos(int i)
     {
         int n = _memused;
@@ -137,6 +138,7 @@ public class SVectorBase<R> where R : struct, INumber<R>
     public void Add(SVectorBase<R> sv) => Add(sv.Size, sv._mem.AsSpan(sv._off, sv.Size));
 
     /// <summary>Append <paramref name="n"/> nonzeros.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Add(int n, ReadOnlySpan<int> i, ReadOnlySpan<R> v)
     {
         Debug.Assert(n + Size <= Max);
@@ -159,6 +161,7 @@ public class SVectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Append <paramref name="n"/> nonzeros of another number type.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Add<S>(int n, ReadOnlySpan<int> i, ReadOnlySpan<S> v) where S : struct, INumber<S>
     {
         if (typeof(S) == typeof(R))
@@ -191,6 +194,7 @@ public class SVectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Append <paramref name="n"/> nonzeros.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Add(int n, ReadOnlySpan<Nonzero<R>> e)
     {
         Debug.Assert(n + Size <= Max);
@@ -211,6 +215,7 @@ public class SVectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Remove nonzeros <paramref name="n"/> thru <paramref name="m"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Remove(int n, int m)
     {
         Debug.Assert(n <= m && m < Size && n >= 0);
@@ -325,6 +330,7 @@ public class SVectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Inner product with a dense vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static R operator *(SVectorBase<R> a, VectorBase<R> w)
     {
         var x = new StableSum<R>();
@@ -386,6 +392,7 @@ public class SVectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Assignment operator (copies nonzeros, skipping zeros; memory must suffice).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public SVectorBase<R> Assign(SVectorBase<R> sv)
     {
         if (!ReferenceEquals(this, sv))
@@ -412,6 +419,7 @@ public class SVectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Assignment operator from another number type.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public SVectorBase<R> Assign<S>(SVectorBase<S> sv) where S : struct, INumber<S>
     {
         if (typeof(S) == typeof(R))
@@ -442,6 +450,7 @@ public class SVectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Assignment operator from a dense vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public SVectorBase<R> Assign<S>(VectorBase<S> vec) where S : struct, INumber<S>
     {
         int d = vec.Dim;
@@ -468,6 +477,7 @@ public class SVectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>Assignment operator from a setup semi-sparse vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public SVectorBase<R> Assign<S>(SSVectorBase<S> sv) where S : struct, INumber<S>
     {
         Debug.Assert(sv.IsSetup());
@@ -638,6 +648,7 @@ public class SVectorBase<R> where R : struct, INumber<R>
     }
 
     /// <summary>returns sv * x as a new dynamic sparse vector</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static DSVectorBase<R> operator *(SVectorBase<R> v, R x)
     {
         int n = v.Size;

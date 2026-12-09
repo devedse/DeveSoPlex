@@ -54,6 +54,7 @@ public sealed class SPxDevexPR<R> : SPxPricer<R> where R : struct, INumber<R>
         return true;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void SetupWeights(SimplexType tp)
     {
         int i;
@@ -902,6 +903,7 @@ public sealed class SPxDevexPR<R> : SPxPricer<R> where R : struct, INumber<R>
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override void AddedVecs(int n)
     {
         R initval = _thesolver!.Type == SimplexType.Enter ? Num<R>.From(2.0) : R.One;
@@ -913,6 +915,7 @@ public sealed class SPxDevexPR<R> : SPxPricer<R> where R : struct, INumber<R>
             weights[i] = initval;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override void AddedCoVecs(int n)
     {
         R initval = _thesolver!.Type == SimplexType.Enter ? Num<R>.From(2.0) : R.One;

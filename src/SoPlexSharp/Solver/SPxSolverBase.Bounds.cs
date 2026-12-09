@@ -1,6 +1,7 @@
 // Port of spxbounds.hpp and spxquality.hpp (SoPlex 9.0.0): setup of feasibility bounds, quality checks.
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace SoPlexSharp;
 
@@ -62,6 +63,7 @@ public partial class SPxSolverBase<R>
     }
 
     /// <summary>setup feasibility bounds for dual in column representation.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void SetDualColBounds()
     {
         Debug.Assert(Rep == Representation.Column);
@@ -176,6 +178,7 @@ public partial class SPxSolverBase<R>
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void SetEnterBounds()
     {
         for (int i = 0; i < Dim(); ++i)
@@ -262,6 +265,7 @@ public partial class SPxSolverBase<R>
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void SetLeaveBounds()
     {
         for (int i = 0; i < Dim(); ++i)
@@ -419,6 +423,7 @@ public partial class SPxSolverBase<R>
     // ------------------------------------------------------------------------------------------------------------
 
     /// <summary>maximal and sum of constraint violations of the current primal solution.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void QualConstraintViolation(out R maxviol, out R sumviol)
     {
         maxviol = R.Zero;
@@ -454,6 +459,7 @@ public partial class SPxSolverBase<R>
     }
 
     /// <summary>maximal and sum of bound violations of the current primal solution.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void QualBoundViolation(out R maxviol, out R sumviol)
     {
         maxviol = R.Zero;
@@ -512,6 +518,7 @@ public partial class SPxSolverBase<R>
     }
 
     /// <summary>maximal and sum of reduced cost violations.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void QualRedCostViolation(out R maxviol, out R sumviol)
     {
         maxviol = R.Zero;
