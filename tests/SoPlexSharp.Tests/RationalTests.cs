@@ -67,4 +67,74 @@ public class RationalTests
         Assert.Equal(new Rational(1, 3), v[0]);
         Assert.Equal(new Rational(2, 7), v[1]);
     }
+
+    /// <summary>
+    /// The power-of-two denominator fast paths (and the general path) must give exactly the canonical result computed
+    /// with plain cross multiplication and a gcd, for dyadic, integer and general operands, including cancellation.
+    /// </summary>
+    [Fact]
+    public void ArithmeticMatchesReferenceForDyadicAndGeneralOperands()
+    {
+        var rng = new System.Random(4242);
+        BigInteger RandInt(int bits)
+        {
+            var bytes = new byte[bits / 8 + 2];
+            rng.NextBytes(bytes);
+            bytes[^1] = 0;
+            BigInteger v = new BigInteger(bytes) >> (bytes.Length * 8 - 8 - bits);
+            return v.IsZero ? BigInteger.One : v;
+        }
+        (BigInteger Num, BigInteger Den) Canon(BigInteger n, BigInteger d)
+        {
+            if (d.Sign < 0)
+            {
+                n = -n;
+                d = -d;
+            }
+            if (n.IsZero)
+                return (BigInteger.Zero, BigInteger.One);
+            BigInteger g = BigInteger.GreatestCommonDivisor(n, d);
+            return (n / g, d / g);
+        }
+        (BigInteger Num, BigInteger Den) RandOperand()
+        {
+            int kind = rng.Next(6);
+            BigInteger n = RandInt(1 + rng.Next(kind < 3 ? 120 : 400));
+            if (kind == 0)
+                n <<= rng.Next(80); // integer with many trailing zero bits
+            if (rng.Next(2) == 0)
+                n = -n;
+            BigInteger d = kind switch
+            {
+                0 or 1 => BigInteger.One,
+                2 or 3 => BigInteger.One << rng.Next(1, 600),
+                4 => (BigInteger.One << rng.Next(1, 100)) * RandInt(1 + rng.Next(60)), // power of two times odd part
+                _ => RandInt(1 + rng.Next(200)),
+            };
+            return Canon(n, d);
+        }
+        void Check((BigInteger Num, BigInteger Den) expected, Rational actual, string what)
+        {
+            Assert.True(expected.Num == actual.Numerator && expected.Den == actual.Denominator,
+                $"{what}: expected {expected.Num}/{expected.Den}, got {actual.Numerator}/{actual.Denominator}");
+        }
+
+        for (int i = 0; i < 20000; i++)
+        {
+            var (an, ad) = RandOperand();
+            var (bn, bd) = RandOperand();
+            if (i % 7 == 0)
+                (bn, bd) = Canon(-an * bd + bn, ad * bd); // b = -a + small: cancellation in a + b
+            Rational a = new(an, ad), b = new(bn, bd);
+            Check((an, ad), a, "constructor a");
+            Check((bn, bd), b, "constructor b");
+            Check(Canon(an * bd + bn * ad, ad * bd), a + b, "a + b");
+            Check(Canon(an * bd - bn * ad, ad * bd), a - b, "a - b");
+            Check(Canon(an * bn, ad * bd), a * b, "a * b");
+            if (!bn.IsZero)
+                Check(Canon(an * bd, ad * bn), a / b, "a / b");
+            Assert.Equal((an * bd).CompareTo(bn * ad), Math.Sign(a.CompareTo(b)));
+            Assert.Equal(0, a.CompareTo(new Rational(an << 3, ad << 3)));
+        }
+    }
 }

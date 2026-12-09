@@ -48,7 +48,17 @@ public readonly struct Rational :
             _den = BigInteger.One;
             return;
         }
-        if (!den.IsOne)
+        if (den.IsPowerOfTwo)
+        {
+            int e = (int)den.GetBitLength() - 1;
+            int z = Math.Min(e, (int)BigInteger.TrailingZeroCount(num));
+            if (z > 0)
+            {
+                num >>= z;
+                den >>= z;
+            }
+        }
+        else
         {
             BigInteger g = BigInteger.GreatestCommonDivisor(num, den);
             if (!g.IsOne)
@@ -136,7 +146,32 @@ public readonly struct Rational :
 
     // ------------------------------------------------------------------------------------------
     // Arithmetic (algorithms as in GMP's mpq_add/mpq_mul to keep numbers small)
+    //
+    // Dyadic fast paths: when both denominators are powers of two (the common case in iterative refinement, where
+    // the LP data and all corrections are exact doubles times powers of two), the gcd computations reduce to counting
+    // trailing zero bits and the divisions to shifts. GMP gets this cheaply from mpz_gcd removing common factors of
+    // two first; BigInteger.GreatestCommonDivisor runs the full Lehmer algorithm. The canonical form of a rational is
+    // unique, so the results are identical to the general path.
     // ------------------------------------------------------------------------------------------
+
+    /// <summary>k if the (positive) denominator d is 2^k (including 1 = 2^0), otherwise -1.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int Log2OfPowerOfTwo(in BigInteger d) => d.IsPowerOfTwo ? (int)d.GetBitLength() - 1 : -1;
+
+    /// <summary>num / 2^e in canonical form (num != 0, e &gt;= 0).</summary>
+    private static Rational FromDyadic(BigInteger num, int e)
+    {
+        Debug.Assert(!num.IsZero && e >= 0);
+        if (e == 0)
+            return new Rational(num, BigInteger.One, true);
+        int z = Math.Min(e, (int)BigInteger.TrailingZeroCount(num));
+        if (z > 0)
+        {
+            num >>= z;
+            e -= z;
+        }
+        return new Rational(num, e == 0 ? BigInteger.One : BigInteger.One << e, true);
+    }
 
     public static Rational operator +(Rational a, Rational b)
     {
@@ -147,6 +182,17 @@ public readonly struct Rational :
         BigInteger ad = a.Denominator, bd = b.Denominator;
         if (ad.IsOne && bd.IsOne)
             return new Rational(a._num + b._num, BigInteger.One, true);
+
+        int p = Log2OfPowerOfTwo(ad);
+        if (p >= 0)
+        {
+            int q = Log2OfPowerOfTwo(bd);
+            if (q >= 0)
+            {
+                BigInteger num = p >= q ? a._num + (b._num << (p - q)) : (a._num << (q - p)) + b._num;
+                return num.IsZero ? default : FromDyadic(num, Math.Max(p, q));
+            }
+        }
 
         BigInteger g = BigInteger.GreatestCommonDivisor(ad, bd);
         if (g.IsOne)
@@ -178,6 +224,14 @@ public readonly struct Rational :
         BigInteger ad = a.Denominator, bd = b.Denominator;
         if (ad.IsOne && bd.IsOne)
             return new Rational(a._num * b._num, BigInteger.One, true);
+
+        int p = Log2OfPowerOfTwo(ad);
+        if (p >= 0)
+        {
+            int q = Log2OfPowerOfTwo(bd);
+            if (q >= 0)
+                return FromDyadic(a._num * b._num, p + q);
+        }
 
         BigInteger g1 = bd.IsOne ? BigInteger.One : BigInteger.GreatestCommonDivisor(a._num, bd);
         BigInteger g2 = ad.IsOne ? BigInteger.One : BigInteger.GreatestCommonDivisor(b._num, ad);
@@ -241,6 +295,13 @@ public readonly struct Rational :
         BigInteger ad = Denominator, bd = other.Denominator;
         if (ad == bd)
             return _num.CompareTo(other._num);
+        int p = Log2OfPowerOfTwo(ad);
+        if (p >= 0)
+        {
+            int q = Log2OfPowerOfTwo(bd);
+            if (q >= 0)
+                return p > q ? _num.CompareTo(other._num << (p - q)) : (_num << (q - p)).CompareTo(other._num);
+        }
         return (_num * bd).CompareTo(other._num * ad);
     }
 

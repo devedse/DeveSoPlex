@@ -141,5 +141,17 @@ listed under "Not ported" above.
 * `Spx.Infinity` is a constant like C++ `infinity`, so the JIT folds it in comparisons.
 * C++ casts of out-of-range doubles to int give INT_MIN on x86-64 (.NET saturates); `Spx.CvtInt` reproduces this
   where it is visible (order of magnitude output for huge denominators).
+* `Rational` addition, multiplication (and so subtraction and division), comparison and canonicalization have
+  fast paths for denominators that are powers of two: trailing zero counts and shifts instead of
+  `BigInteger.GreatestCommonDivisor` (Lehmer) and division. Iterative refinement on LPs whose data are exact doubles
+  works almost only with such numbers; GMP's `mpz_gcd` gets this cheaply by removing common factors of two first.
+  On the slowest exact steps of the production application this halved the rational time (e.g. 1.65 s -> 1.10 s,
+  C++ 1.10 s). The canonical form is unique, so results are identical; `RationalTests` compares the paths
+  against a plain gcd reference. Removing common factors of two before every gcd (for general fractions, like
+  `mpz_gcd`) was measured too and gave no gain, so it is not done.
+* Exact solves with general fractions (e.g. decimal LP data) spend more time than C++ in the rational LU
+  factorization and solves (`CLUFactorRational`): `BigInteger` gcd, division and multiplication are slower than
+  GMP's assembly and subquadratic algorithms (generated `random2k` exact: 5.3 s vs 2.9 s, of which rational
+  factorization 2.0 s vs 0.7 s). GC settings make no difference there.
 * The CLI should be published with NativeAOT (`-p:PublishAot=true`): there is no JIT warm-up and steady-state speed
   is better than with tiered JIT for this workload.

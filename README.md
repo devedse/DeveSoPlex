@@ -48,7 +48,7 @@ Requires the .NET 10 SDK.
 
 ```sh
 dotnet build -c Release                       # library, CLI, tests, tools
-dotnet test -c Release                        # 435 tests (unit tests + the SoPlex instance test suite)
+dotnet test -c Release                        # 436 tests (unit tests + the SoPlex instance test suite)
 
 # native, self-contained CLI (recommended for performance: no JIT warm-up)
 dotnet publish src/SoPlexSharp.Cli -c Release -r linux-x64 -p:PublishAot=true -o out
@@ -180,11 +180,18 @@ noisy; the ratios varied by about ±0.05 between repeated benchmark runs.
 | setcover | 3000 × 12000 | 83782 | 14961 | 3.82 | 4.87 | 1.27 |
 
 On the 40 small NETLIB-style MPS test instances, the total wall-clock time including process start and reading is
-0.36 s for C# and 0.34 s for C++. Exact solving with precision boosting runs at the same speed as C++ with MPFR: on 105 exact
-solves from a production application (17 of them boosted), the total time was 17.1 s for C# and 16.5 s for C++
-(11.7 s and 11.6 s for the 17 boosted ones). The remaining gap is code generation in the tight sparse loops (ratio test, sparse
-triangular solves, matrix-vector products); allocations are negligible (GC pauses below 2% of the run time).
-See "Performance notes" in PORTING.md for what was optimized.
+0.36 s for C# and 0.34 s for C++. The remaining gap of the floating-point solver is code generation in the tight sparse
+loops (ratio test, sparse triangular solves, matrix-vector products); allocations are negligible (GC pauses below 2% of
+the run time).
+
+Exact solving with precision boosting is slightly faster than C++ with MPFR on LPs whose data are exact doubles: on 105
+exact solves from a production application (17 of them boosted), the total time was 16.2 s for C# and 17.8 s for C++
+(10.8 s and 12.3 s for the 17 boosted ones; one process per LP, NativeAOT CLI). Solved one after another in one process
+with the JIT-compiled library (as a NuGet consumer does), the 105 LPs take 14.0–14.7 s once warmed up; the first pass
+takes about 20 s because of tiered JIT warm-up, or 16.6 s with `<TieredCompilationQuickJitForLoops>false</TieredCompilationQuickJitForLoops>`
+in the application's project file. Exact solves of LPs with general fractions (e.g. decimal data) are slower than C++
+(up to 1.8x on the generated benchmark LPs), because `BigInteger` gcd, division and multiplication in the rational LU
+factorization are slower than GMP. See "Performance notes" in PORTING.md for what was optimized.
 
 ## License
 
