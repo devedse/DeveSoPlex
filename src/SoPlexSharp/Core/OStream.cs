@@ -1,5 +1,6 @@
 // Emulation of the formatting behavior of std::ostream (libstdc++) used by the SoPlex output code.
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Numerics;
 using System.Text;
 
@@ -278,6 +279,13 @@ public sealed class OStream
             return Write((Rational)(object)v);
         if (typeof(R) == typeof(int))
             return Write(int.CreateTruncating(v));
+        if (typeof(R) == typeof(BigFloat))
+        {
+            BigFloat x = Unsafe.As<R, BigFloat>(ref v);
+            Padded(x.BoostStr(Precision, Field == FloatField.Scientific, Field == FloatField.Fixed, false, ShowPos), true);
+            return this;
+        }
+
         return Write(v.ToString() ?? "");
     }
 
@@ -288,6 +296,8 @@ public sealed class OStream
             return CFmt.FormatDouble(double.CreateTruncating(v), 'g', 6, 0, false, false);
         if (typeof(R) == typeof(Rational))
             return ((Rational)(object)v).ToString();
+        if (typeof(R) == typeof(BigFloat))
+            return Unsafe.As<R, BigFloat>(ref v).BoostStr(6, false, false, false, false);
         return v.ToString() ?? "";
     }
 }

@@ -16,9 +16,6 @@ sp.SetIntParam(IntParam.Verbosity, 0);
 // pseudo-setting "mixed" (exact only): read and solve in floating point first, then switch to exact solving
 bool mixed = args[0] == "exact" && args.Skip(2).Contains("mixed");
 
-if (args[0] == "exact")
-    sp.SetBoolParam(BoolParam.PrecisionBoosting, false);
-
 if (args[0] == "exact" && !mixed)
 {
     sp.SetIntParam(IntParam.ReadMode, SoPlexConst.ReadModeRational);

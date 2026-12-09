@@ -1,8 +1,8 @@
 // Port of solverational.hpp (SoPlex 9.0.0), part 1: main loop of the exact rational solve and iterative refinement.
 // Copyright (c) 1996-2026 ZIB, Apache License 2.0.
 //
-// This port corresponds to a SoPlex build without MPFR: precision boosting cannot be enabled (the parameter
-// precision_boosting is rejected), so the boosted solver code paths of the C++ source are not ported.
+// The precision boosting parts (SOPLEX_HAS_MPFR) are in SoPlexBase.Boosted.cs.
+using System.Numerics;
 using System.Diagnostics;
 
 namespace SoPlexSharp;
@@ -13,9 +13,7 @@ public partial class SoPlexBase<R>
     private int _certificateMode;
 
     /// <summary>did we switch to the boosted solver? (always false without MPFR)</summary>
-#pragma warning disable CS0414 // kept for 1:1 correspondence with the C++ state
     private bool _switchedToBoosted;
-#pragma warning restore CS0414
 
     /// <summary>solves rational LP</summary>
     private void OptimizeRational(Func<bool>? interrupt)
@@ -113,10 +111,24 @@ public partial class SoPlexBase<R>
             PerformOptIRWrapper(_solRational, !unboundednessNotCertified, !infeasibilityNotCertified, 0,
                 ref primalFeasible, ref dualFeasible, ref infeasible, ref unbounded, ref stoppedTime, ref stoppedIter, ref error);
 
-            // case: an unrecoverable error occured
-            if (error)
+            // case: an unrecoverable error occured, and precision boosting has reached its limit
+            if (error && _boostingLimitReached)
             {
                 _status = SPxSolverStatus.Error;
+                break;
+            }
+            // case: an error occured, boost precision
+            else if (error)
+            {
+                _status = SPxSolverStatus.Error;
+
+                if (GetBoolParam(BoolParam.PrecisionBoosting))
+                {
+                    if (SetupBoostedSolverAfterRecovery())
+                        continue;
+                    break; // precision boosting has reached its limit
+                }
+
                 break;
             }
             // case: stopped due to some limit
@@ -145,6 +157,14 @@ public partial class SoPlexBase<R>
                 {
                     spxout.Info1("Error while testing for unboundedness.\n");
                     _status = SPxSolverStatus.Error;
+
+                    if (GetBoolParam(BoolParam.PrecisionBoosting))
+                    {
+                        if (SetupBoostedSolverAfterRecovery())
+                            continue;
+                        break; // precision boosting has reached its limit
+                    }
+
                     break;
                 }
 
@@ -180,6 +200,14 @@ public partial class SoPlexBase<R>
                 {
                     spxout.Info1("Error while testing for feasibility.\n");
                     _status = SPxSolverStatus.Error;
+
+                    if (GetBoolParam(BoolParam.PrecisionBoosting))
+                    {
+                        if (SetupBoostedSolverAfterRecovery())
+                            continue;
+                        break; // precision boosting has reached its limit
+                    }
+
                     break;
                 }
                 else if (stoppedTime)
@@ -207,6 +235,14 @@ public partial class SoPlexBase<R>
                 else
                 {
                     spxout.Info1("Primal feasible and bounded.\n");
+
+                    if (GetBoolParam(BoolParam.PrecisionBoosting))
+                    {
+                        if (SetupBoostedSolverAfterRecovery())
+                            continue;
+                        break; // precision boosting has reached its limit
+                    }
+
                     continue;
                 }
             }
@@ -223,6 +259,14 @@ public partial class SoPlexBase<R>
                     spxout.Info1("Error while testing for infeasibility.\n");
                     _status = SPxSolverStatus.Error;
                     RestoreBasis();
+
+                    if (GetBoolParam(BoolParam.PrecisionBoosting))
+                    {
+                        if (SetupBoostedSolverAfterRecovery())
+                            continue;
+                        break; // precision boosting has reached its limit
+                    }
+
                     break;
                 }
 
@@ -256,6 +300,14 @@ public partial class SoPlexBase<R>
                         spxout.Info1("Error while testing for dual infeasibility.\n");
                         _status = SPxSolverStatus.Error;
                         RestoreBasis();
+
+                        if (GetBoolParam(BoolParam.PrecisionBoosting))
+                        {
+                            if (SetupBoostedSolverAfterRecovery())
+                                continue;
+                            break; // precision boosting has reached its limit
+                        }
+
                         break;
                     }
 
@@ -296,6 +348,14 @@ public partial class SoPlexBase<R>
                 else
                 {
                     spxout.Info1("Primal feasible.  Optimizing again.\n");
+
+                    if (GetBoolParam(BoolParam.PrecisionBoosting))
+                    {
+                        if (SetupBoostedSolverAfterRecovery())
+                            continue;
+                        break; // precision boosting has reached its limit
+                    }
+
                     continue;
                 }
             }
@@ -307,6 +367,13 @@ public partial class SoPlexBase<R>
             }
             else
             {
+                if (GetBoolParam(BoolParam.PrecisionBoosting))
+                {
+                    if (SetupBoostedSolverAfterRecovery())
+                        continue;
+                    break; // precision boosting has reached its limit
+                }
+
                 spxout.Info1("Terminating without success.\n");
                 break;
             }
@@ -368,35 +435,103 @@ public partial class SoPlexBase<R>
         _statistics.SolvingTime.Stop();
     }
 
-    /// <summary>calls floating-point solver, shifts bounds/sides, and calls floating-point solver again (without
-    /// MPFR only iterative refinement is available)</summary>
+    /// <summary>solves the problem with iterative refinement and/or precision boosting, depending on the parameters
+    /// iterative_refinement and precision_boosting</summary>
     private void PerformOptIRWrapper(SolBase<Rational> sol, bool acceptUnbounded, bool acceptInfeasible, int minIRRoundsRemaining,
         ref bool primalFeasible, ref bool dualFeasible, ref bool infeasible, ref bool unbounded,
         ref bool stoppedTime, ref bool stoppedIter, ref bool error)
     {
         _solver.SetSolvingForBoosted(GetBoolParam(BoolParam.PrecisionBoosting));
+        _boostedSolver.SetSolvingForBoosted(GetBoolParam(BoolParam.PrecisionBoosting));
 
-        if (GetBoolParam(BoolParam.PrecisionBoosting))
+        if (GetBoolParam(BoolParam.IterativeRefinement))
         {
-            SPxOut.Error("ERROR: parameter precision_boosting is set to true but SoPlex was compiled without MPFR support \n");
-            error = true;
-            return;
-        }
+            // no precision boosting or initial precision -> solve with plain iterative refinement
+            if (!GetBoolParam(BoolParam.PrecisionBoosting) || !_switchedToBoosted)
+            {
+                PerformOptIRStable(sol, acceptUnbounded, acceptInfeasible, minIRRoundsRemaining,
+                    ref primalFeasible, ref dualFeasible, ref infeasible, ref unbounded, ref stoppedTime, ref stoppedIter, ref error);
+            }
+            else
+            {
+                while (true)
+                {
+                    // setup boosted solver for the new iteration
+                    SetupBoostedSolver();
 
-        if (!GetBoolParam(BoolParam.IterativeRefinement))
+                    // solve problem with iterative refinement and recovery mechanism, using multiprecision
+                    PerformOptIRStableBoosted(sol, acceptUnbounded, acceptInfeasible, minIRRoundsRemaining,
+                        ref primalFeasible, ref dualFeasible, ref infeasible, ref unbounded, ref stoppedTime, ref stoppedIter, ref error,
+                        out bool needNewBoostedIt);
+
+                    // update statistics for precision boosting
+                    UpdateBoostingStatistics();
+
+                    // boost precision if no success
+                    if (needNewBoostedIt)
+                    {
+                        if (!BoostPrecision())
+                        {
+                            // error message already displayed
+                            error = true;
+                            break;
+                        }
+                    }
+                    else
+                        break;
+                }
+            }
+        }
+        else if (GetBoolParam(BoolParam.PrecisionBoosting))
         {
-            SPxOut.Error("ERROR: parameter iterative_refinement is set to false but SoPlex was compiled without MPFR support, so boosting is not possible\n");
-            error = true;
-            return;
-        }
+            // initial precision solve
+            if (!_switchedToBoosted)
+            {
+                SolveRealForRationalStable(sol, ref primalFeasible, ref dualFeasible, ref infeasible, ref unbounded,
+                    ref stoppedTime, ref stoppedIter, ref error);
+            }
+            else
+            {
+                while (true)
+                {
+                    // setup boosted solver for the new iteration
+                    SetupBoostedSolver();
 
-        PerformOptIRStable(sol, acceptUnbounded, acceptInfeasible, minIRRoundsRemaining,
-            ref primalFeasible, ref dualFeasible, ref infeasible, ref unbounded, ref stoppedTime, ref stoppedIter, ref error);
+                    // solve problem using multiprecision
+                    SolveRealForRationalBoostedStable(sol, ref primalFeasible, ref dualFeasible, ref infeasible, ref unbounded,
+                        ref stoppedTime, ref stoppedIter, ref error, out bool needNewBoostedIt);
+
+                    // update statistics for precision boosting (if == 1 statistics have already been updated in
+                    // SolveRealForRationalBoostedStable)
+                    if (_statistics.PrecBoosts > 1)
+                        UpdateBoostingStatistics();
+
+                    // boost precision if no success
+                    if (needNewBoostedIt)
+                    {
+                        if (!BoostPrecision())
+                        {
+                            // error message already displayed
+                            error = true;
+                            break;
+                        }
+                    }
+                    else
+                        break;
+                }
+            }
+        }
+        else
+        {
+            SPxOut.Error("ERROR: at least iterative_refinement or precision_boosting must be activated for rational solving\n");
+            error = true;
+        }
     }
 
     /// <summary>stores floating-point solution of original LP as current rational solution and ensure that solution
     /// vectors have right dimension; ensure that solution is aligned with basis</summary>
-    private void StoreRealSolutionAsRational(SolBase<Rational> sol, VectorBase<R> primalReal, VectorBase<R> dualReal, ref int dualSize)
+    private void StoreRealSolutionAsRational<T>(SolBase<Rational> sol, VectorBase<T> primalReal, VectorBase<T> dualReal, ref int dualSize)
+        where T : struct, INumber<T>
     {
         sol._primal.ReDim(NumColsRational(), false);
         sol._slacks.ReDim(NumRowsRational(), false);
@@ -424,7 +559,7 @@ public partial class SoPlexBase<R>
             else if (basisStatusCol == VarStatus.Zero)
                 sol._primal[c] = Rational.Zero;
             else
-                sol._primal[c] = ToRational(primalReal[c]);
+                sol._primal[c] = Conv<Rational, T>(primalReal[c]);
         }
 
         _rationalLP!.ComputePrimalActivity(sol._primal, sol._slacks);
@@ -440,9 +575,9 @@ public partial class SoPlexBase<R>
             if (_basisStatusRows[r] == VarStatus.Fixed)
                 _basisStatusRows[r] = VarStatus.OnLower;
 
-            sol._dual[r] = ToRational(dualReal[r]);
+            sol._dual[r] = Conv<Rational, T>(dualReal[r]);
 
-            if (dualReal[r] != R.Zero)
+            if (dualReal[r] != T.Zero)
                 dualSize++;
         }
 
@@ -852,7 +987,7 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>applies scaled bounds</summary>
-    private void ApplyScaledBounds(SPxSolverBase<R> solver, ref Rational primalScale)
+    private void ApplyScaledBounds<T>(SPxSolverBase<T> solver, ref Rational primalScale) where T : struct, INumber<T>
     {
         if (primalScale < 1)
             primalScale = Rational.One;
@@ -860,7 +995,7 @@ public partial class SoPlexBase<R>
         if (primalScale > 1)
             spxout.Info2("Scaling primal by " + primalScale.Str() + ".\n");
 
-        R infty = Num<R>.From(GetRealParam(RealParam.Infty));
+        T infty = Num<T>.From(GetRealParam(RealParam.Infty));
 
         for (int c = NumColsRational() - 1; c >= 0; c--)
         {
@@ -872,7 +1007,7 @@ public partial class SoPlexBase<R>
                 if (_modLower[c] <= _rationalNegInfty)
                     solver.ChangeLower(c, -infty);
                 else
-                    solver.ChangeLower(c, ToReal(_modLower[c]));
+                    solver.ChangeLower(c, Conv<T, Rational>(_modLower[c]));
             }
 
             if (UpperFinite(_colTypes[c]))
@@ -883,17 +1018,17 @@ public partial class SoPlexBase<R>
                 if (_modUpper[c] >= _rationalPosInfty)
                     solver.ChangeUpper(c, infty);
                 else
-                    solver.ChangeUpper(c, ToReal(_modUpper[c]));
+                    solver.ChangeUpper(c, Conv<T, Rational>(_modUpper[c]));
             }
         }
     }
 
     /// <summary>applies scaled sides</summary>
-    private void ApplyScaledSides(SPxSolverBase<R> solver, Rational primalScale)
+    private void ApplyScaledSides<T>(SPxSolverBase<T> solver, Rational primalScale) where T : struct, INumber<T>
     {
         Debug.Assert(primalScale >= 1);
 
-        R infty = Num<R>.From(GetRealParam(RealParam.Infty));
+        T infty = Num<T>.From(GetRealParam(RealParam.Infty));
 
         for (int r = NumRowsRational() - 1; r >= 0; r--)
         {
@@ -905,7 +1040,7 @@ public partial class SoPlexBase<R>
                 if (_modLhs[r] <= _rationalNegInfty)
                     solver.ChangeLhs(r, -infty);
                 else
-                    solver.ChangeLhs(r, ToReal(_modLhs[r]));
+                    solver.ChangeLhs(r, Conv<T, Rational>(_modLhs[r]));
             }
 
             if (UpperFinite(_rowTypes[r]))
@@ -916,15 +1051,15 @@ public partial class SoPlexBase<R>
                 if (_modRhs[r] >= _rationalPosInfty)
                     solver.ChangeRhs(r, infty);
                 else
-                    solver.ChangeRhs(r, ToReal(_modRhs[r]));
+                    solver.ChangeRhs(r, Conv<T, Rational>(_modRhs[r]));
             }
         }
     }
 
     /// <summary>applies scaled objective function</summary>
-    private void ApplyScaledObj(SPxSolverBase<R> solver, Rational dualScale, SolBase<Rational> sol)
+    private void ApplyScaledObj<T>(SPxSolverBase<T> solver, Rational dualScale, SolBase<Rational> sol) where T : struct, INumber<T>
     {
-        R infty = Num<R>.From(GetRealParam(RealParam.Infty));
+        T infty = Num<T>.From(GetRealParam(RealParam.Infty));
 
         for (int c = NumColsRational() - 1; c >= 0; c--)
         {
@@ -933,7 +1068,7 @@ public partial class SoPlexBase<R>
             else if (_modObj[c] <= _rationalNegInfty)
                 solver.ChangeObj(c, -infty);
             else
-                solver.ChangeObj(c, ToReal(_modObj[c]));
+                solver.ChangeObj(c, Conv<T, Rational>(_modObj[c]));
         }
 
         for (int r = NumRowsRational() - 1; r >= 0; r--)
@@ -941,7 +1076,7 @@ public partial class SoPlexBase<R>
             Rational newRowObj;
 
             if (_rowTypes[r] == RangeType.Fixed)
-                solver.ChangeRowObj(r, R.Zero);
+                solver.ChangeRowObj(r, T.Zero);
             else
             {
                 newRowObj = sol._dual[r];
@@ -952,14 +1087,15 @@ public partial class SoPlexBase<R>
                 else if (newRowObj <= _rationalNegInfty)
                     solver.ChangeRowObj(r, infty);
                 else
-                    solver.ChangeRowObj(r, -ToReal(newRowObj));
+                    solver.ChangeRowObj(r, -Conv<T, Rational>(newRowObj));
             }
         }
     }
 
     /// <summary>evaluates result of solve. Return true if the algorithm must to stopped, false otherwise.</summary>
-    private bool EvaluateResult(SPxSolverBase<R> solver, SPxSolverStatus result, bool usingRefinedLP, SolBase<Rational> sol,
-        VectorBase<R> dualReal, ref bool infeasible, ref bool unbounded, ref bool stoppedTime, ref bool stoppedIter, ref bool error)
+    private bool EvaluateResult<T>(SPxSolverBase<T> solver, SPxSolverStatus result, bool usingRefinedLP, SolBase<Rational> sol,
+        VectorBase<T> dualReal, ref bool infeasible, ref bool unbounded, ref bool stoppedTime, ref bool stoppedIter, ref bool error)
+        where T : struct, INumber<T>
     {
         // remember the number of iterations and the time of the first floating-point solve
         if (_statistics.FpTime == 0)
@@ -1023,8 +1159,8 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>corrects primal solution and aligns with basis</summary>
-    private void CorrectPrimalSolution(SolBase<Rational> sol, Rational primalScale, out int primalSize, int maxDimRational,
-        VectorBase<R> primalReal)
+    private void CorrectPrimalSolution<T>(SolBase<Rational> sol, Rational primalScale, out int primalSize, int maxDimRational,
+        VectorBase<T> primalReal) where T : struct, INumber<T>
     {
         primalSize = 0;
 
@@ -1071,7 +1207,7 @@ public partial class SoPlexBase<R>
             }
             else
             {
-                if (primalReal[c] == R.One)
+                if (primalReal[c] == T.One)
                 {
                     int i = _primalDualDiff.Size;
                     EnsureDSVectorRationalMemory(_primalDualDiff, maxDimRational);
@@ -1079,7 +1215,7 @@ public partial class SoPlexBase<R>
                     _primalDualDiff.Value(i) = primalScaleInverse;
                     sol._primal[c] += _primalDualDiff.Value(i);
                 }
-                else if (primalReal[c] == -R.One)
+                else if (primalReal[c] == -T.One)
                 {
                     int i = _primalDualDiff.Size;
                     EnsureDSVectorRationalMemory(_primalDualDiff, maxDimRational);
@@ -1088,12 +1224,12 @@ public partial class SoPlexBase<R>
                     _primalDualDiff.Value(i) = -_primalDualDiff.Value(i);
                     sol._primal[c] += _primalDualDiff.Value(i);
                 }
-                else if (primalReal[c] != R.Zero)
+                else if (primalReal[c] != T.Zero)
                 {
                     int i = _primalDualDiff.Size;
                     EnsureDSVectorRationalMemory(_primalDualDiff, maxDimRational);
                     _primalDualDiff.Add(c);
-                    _primalDualDiff.Value(i) = ToRational(primalReal[c]);
+                    _primalDualDiff.Value(i) = Conv<Rational, T>(primalReal[c]);
                     _primalDualDiff.Value(i) *= primalScaleInverse;
                     sol._primal[c] += _primalDualDiff.Value(i);
                 }
@@ -1116,8 +1252,8 @@ public partial class SoPlexBase<R>
     }
 
     /// <summary>corrects dual solution and aligns with basis</summary>
-    private void CorrectDualSolution(SolBase<Rational> sol, bool maximizing, VectorBase<R> dualReal, Rational dualScale,
-        out int dualSize, int maxDimRational)
+    private void CorrectDualSolution<T>(SolBase<Rational> sol, bool maximizing, VectorBase<T> dualReal, Rational dualScale,
+        out int dualSize, int maxDimRational) where T : struct, INumber<T>
     {
         // (the C++ code checks the floating-point dual solution for violations in debug builds here and prints a
         // warning; this check has no effect on the solve and is omitted)
@@ -1136,12 +1272,12 @@ public partial class SoPlexBase<R>
             if (_basisStatusRows[r] == VarStatus.Fixed)
                 _basisStatusRows[r] = VarStatus.OnLower;
 
-            if (dualReal[r] != R.Zero)
+            if (dualReal[r] != T.Zero)
             {
                 int i = _primalDualDiff.Size;
                 EnsureDSVectorRationalMemory(_primalDualDiff, maxDimRational);
                 _primalDualDiff.Add(r);
-                _primalDualDiff.Value(i) = ToRational(dualReal[r]);
+                _primalDualDiff.Value(i) = Conv<Rational, T>(dualReal[r]);
                 _primalDualDiff.Value(i) *= dualScaleInverseNeg;
                 sol._dual[r] -= _primalDualDiff.Value(i);
 
@@ -1456,7 +1592,6 @@ public partial class SoPlexBase<R>
     // ------------------------------------------------------------------------------------------------------------
 
     /// <summary>resets the precision of the boosted solver (without MPFR only the counter)</summary>
-    private void ResetBoostedPrecision() => _statistics.PrecBoosts = 0;
 
     /// <summary>indicates if we are testing feasibility, unboundedness or neither</summary>
     private void SwitchToStandardMode() => _certificateMode = 0;

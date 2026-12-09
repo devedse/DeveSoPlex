@@ -214,9 +214,10 @@ public class SoPlexApiTests
             Assert.False(sp2.GetBoolParam(BoolParam.RatRec));
             Assert.Equal(42u, sp2.RandomSeed);
 
-            // parameters that need PaPILO or MPFR cannot be changed in this port
+            // PaPILO is not available in this port; precision boosting is (on by default, as with MPFR)
             Assert.False(sp2.SetIntParam(IntParam.Simplifier, SoPlexConst.SimplifierPapilo));
-            Assert.False(sp2.SetBoolParam(BoolParam.PrecisionBoosting, true));
+            Assert.True(sp2.GetBoolParam(BoolParam.PrecisionBoosting));
+            Assert.True(sp2.SetBoolParam(BoolParam.PrecisionBoosting, false));
         }
         finally
         {
@@ -312,5 +313,26 @@ public class SoPlexApiTests
             Assert.Equal(new Rational(sp.LowerReal(c)), sp.LowerRational(c));
             Assert.Equal(new Rational(sp.UpperReal(c)), sp.UpperRational(c));
         }
+    }
+
+    [Fact]
+    public void PrecisionBoostingSolvesExactly()
+    {
+        // without iterative refinement the double precision solve is used only once; recovering from its
+        // inaccuracy needs the multiprecision (boosted) solver
+        SoPlex sp = TestUtil.CreateQuiet(out _);
+        sp.SetIntParam(IntParam.ReadMode, SoPlexConst.ReadModeRational);
+        sp.SetIntParam(IntParam.SolveMode, SoPlexConst.SolveModeRational);
+        sp.SetIntParam(IntParam.CheckMode, SoPlexConst.CheckModeRational);
+        sp.SetIntParam(IntParam.SyncMode, SoPlexConst.SyncModeAuto);
+        sp.SetRealParam(RealParam.FeasTol, 0.0);
+        sp.SetRealParam(RealParam.OptTol, 0.0);
+        sp.SetBoolParam(BoolParam.IterativeRefinement, false);
+        Assert.True(sp.GetBoolParam(BoolParam.PrecisionBoosting));
+        Assert.True(sp.ReadFile(TestUtil.Instance("afiro.mps")));
+
+        Assert.Equal(SPxSolverStatus.Optimal, sp.Optimize());
+        Assert.Equal(new Rational(-406659, 875), sp.ObjValueRational());
+        Assert.True(sp.NumPrecisionBoosts >= 1); // (the boosted solver starts from the stored basis, here already optimal)
     }
 }

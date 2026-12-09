@@ -31,8 +31,13 @@ public static class Spx
     /// <summary>The global SoPlex infinity value (C++ <c>static const Real infinity</c>).</summary>
     public const double Infinity = DefaultInfinity;
 
-    /// <summary>true if this build supports precision boosting with multiprecision floats (C++ SOPLEX_HAS_MPFR).</summary>
-    public const bool HasMpfr = false;
+    /// <summary>C/C++ conversion of a double to int as compiled for x86-64 (cvttsd2si): truncation, and INT_MIN for
+    /// NaN and values out of range (.NET saturates instead)</summary>
+    public static int CvtInt(double d) => d is >= -2147483648.0 and < 2147483648.0 ? (int)d : int.MinValue;
+
+    /// <summary>true if precision boosting with multiprecision floats is available (C++ SOPLEX_HAS_MPFR; here the
+    /// multiprecision type is <see cref="BigFloat"/>, which reproduces MPFR).</summary>
+    public const bool HasMpfr = true;
     /// <summary>maximum string length in SoPlex</summary>
     public const int MaxStrLen = 1024;
 
@@ -164,6 +169,12 @@ public static class Spx
             float f = MathF.ScaleB(Unsafe.As<R, float>(ref x), exp);
             return Unsafe.As<float, R>(ref f);
         }
+        if (typeof(R) == typeof(BigFloat))
+        {
+            BigFloat b = BigFloat.Ldexp(Unsafe.As<R, BigFloat>(ref x), exp);
+            return Unsafe.As<BigFloat, R>(ref b);
+        }
+
         Debug.Fail("ldexp not supported for this number type");
         return R.Zero;
     }
@@ -196,6 +207,12 @@ public static class Spx
             float f = (float)d;
             return Unsafe.As<float, R>(ref f);
         }
+        if (typeof(R) == typeof(BigFloat))
+        {
+            BigFloat b = BigFloat.Frexp(Unsafe.As<R, BigFloat>(ref x), out exp);
+            return Unsafe.As<BigFloat, R>(ref b);
+        }
+
         Debug.Fail("frexp not supported for this number type");
         exp = 0;
         return R.Zero;
@@ -215,6 +232,12 @@ public static class Spx
             float f = MathF.Sqrt(Unsafe.As<R, float>(ref x));
             return Unsafe.As<float, R>(ref f);
         }
+        if (typeof(R) == typeof(BigFloat))
+        {
+            BigFloat b = BigFloat.Sqrt(Unsafe.As<R, BigFloat>(ref x));
+            return Unsafe.As<BigFloat, R>(ref b);
+        }
+
         return R.CreateTruncating(Math.Sqrt(double.CreateTruncating(x)));
     }
 
@@ -287,7 +310,7 @@ public static class Num<R> where R : INumberBase<R>
     public static double ToDouble(R x) => double.CreateTruncating(x);
 
     /// <summary>true iff <typeparamref name="R"/> is a binary floating point type.</summary>
-    public static readonly bool IsFloatingPoint = typeof(R) == typeof(double) || typeof(R) == typeof(float);
+    public static readonly bool IsFloatingPoint = typeof(R) == typeof(double) || typeof(R) == typeof(float) || typeof(R) == typeof(BigFloat);
 }
 
 /// <summary>Tolerances used throughout SoPlex (class Tolerances in spxdefines.h).</summary>

@@ -17,8 +17,8 @@ number of basic variables; for exact solves also the number of refinements and t
            --cs "dotnet tools/CrossCheck/bin/Release/net10.0/CrossCheck.dll" \
            --settings ";int:pricer=1;int:pricer=3;int:simplifier=0 int:scaler=0" tests/SoPlexSharp.Tests/instances/*.mps
 
-   Add `--exact` to compare exact rational solves (precision boosting is switched off on both sides, as the port
-   corresponds to a SoPlex build without MPFR). With `--exact`, the pseudo-setting `mixed` first reads and solves
+   Add `--exact` to compare exact rational solves (with the default settings, i.e. with precision boosting; pass
+   `bool:precision_boosting=0` to compare iterative refinement alone). With `--exact`, the pseudo-setting `mixed` first reads and solves
    the LP in floating point and then switches the same object to exact solving.
 
 `genlp.py <dir>` writes larger random LPs (transportation, random sparse, set covering) for benchmarks.

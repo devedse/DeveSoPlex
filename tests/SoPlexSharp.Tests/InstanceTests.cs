@@ -67,19 +67,12 @@ public abstract class InstanceTestBase
     /// <summary>settings file name without extension; null for the default settings</summary>
     protected abstract string? Setting { get; }
 
-    /// <summary>instance/setting combinations that fail in C++ SoPlex without MPFR as well (there, the exact solve
-    /// needs precision boosting to recover from numerical troubles; the C++ suite runs "exact" only with MPFR)</summary>
-    private static readonly HashSet<(string, string?)> ExpectedFailures = [("gams10am", "exact")];
-
+    // gams10am needs precision boosting in exact mode (as in C++ SoPlex, whose suite runs "exact" with MPFR)
     protected void Run(string name, string ending, string optval)
     {
         string? settingsFile = Setting == null ? null : Path.Combine(TestUtil.SettingsDir, Setting + ".set");
         string output = TestUtil.RunWithValidation(TestUtil.Instance(name + "." + ending), settingsFile, optval);
-
-        if (ExpectedFailures.Contains((name, Setting)))
-            Assert.Contains("Validation          : Fail", output);
-        else
-            Assert.Contains("Validation          : Success", output);
+        Assert.Contains("Validation          : Success", output);
     }
 }
 

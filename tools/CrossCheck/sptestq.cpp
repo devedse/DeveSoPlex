@@ -10,7 +10,6 @@ int main(int argc, char** argv)
       if(strcmp(argv[i], "mixed") == 0) mixed = true;
    SoPlex sp;
    sp.setIntParam(SoPlex::VERBOSITY, 0);
-   sp.setBoolParam(SoPlex::PRECISION_BOOSTING, false);
    if(!mixed) {
       sp.setIntParam(SoPlex::READMODE, SoPlex::READMODE_RATIONAL);
       sp.setIntParam(SoPlex::SOLVEMODE, SoPlex::SOLVEMODE_RATIONAL);

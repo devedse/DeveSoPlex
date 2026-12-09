@@ -183,6 +183,7 @@ public partial class SoPlexBase<R> where R : struct, INumber<R>
 
         _tolerances = new Tolerances();
         _solver.SetTolerances(_tolerances);
+        InitBoostedSolverTolerances();
 
         // set tolerances for scalers
         _scalerUniequi.SetTolerances(_tolerances);
@@ -212,6 +213,9 @@ public partial class SoPlexBase<R> where R : struct, INumber<R>
 
         // give lu factorization to solver
         _solver.SetBasisSolver(_slufactor);
+
+        // precision boosting: boosted solver, initial precision and state
+        InitBoostedSolver();
 
         // the R LP is initially stored in the solver; the rational LP is constructed, when the parameter SYNCMODE
         // is initialized in setSettings() below

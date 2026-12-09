@@ -29,6 +29,9 @@ public readonly struct Rational :
         _den = den;
     }
 
+    /// <summary>fraction that is known to be in canonical form (den &gt; 0, gcd(num, den) = 1)</summary>
+    internal static Rational FromCanonical(BigInteger num, BigInteger den) => num.IsZero ? default : new Rational(num, den, true);
+
     /// <summary>constructor from Integer fraction pair (canonicalizes).</summary>
     public Rational(BigInteger num, BigInteger den)
     {
@@ -402,11 +405,13 @@ public readonly struct Rational :
     {
         if (r._num.IsZero)
             return 0;
+        // (double) of a huge integer is infinity: the C++ casts then yield INT_MIN (x86 cvttsd2si) and the difference
+        // wraps around, which is reproduced here
         double ln = Math.Log10((double)r._num);
         double ld = Math.Log10((double)r.Denominator);
-        if ((int)ln == ld)
+        if (Spx.CvtInt(ln) == ld)
             return 0;
-        return (int)ln - (int)ld;
+        return unchecked(Spx.CvtInt(ln) - Spx.CvtInt(ld));
     }
 
     /// <summary>Size in specified base (bit size for base 2), as mpz_sizeinbase on numerator and denominator.</summary>

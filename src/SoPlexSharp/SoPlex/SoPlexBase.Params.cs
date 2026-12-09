@@ -259,16 +259,19 @@ public partial class SoPlexBase<R>
                 {
                     case SoPlexConst.SimplifierOff:
                         _simplifier = null;
+                        _boostedSimplifier = null;
                         break;
 
                     case SoPlexConst.SimplifierInternal:
                     case SoPlexConst.SimplifierAuto:
                         _simplifier = _simplifierMainSM;
+                        _boostedSimplifier = _boostedSimplifierMainSM;
                         break;
 
                     case SoPlexConst.SimplifierPapilo:
                         // SoPlex without PaPILO: use the internal simplifier, but reject the value
                         _simplifier = _simplifierMainSM;
+                        _boostedSimplifier = _boostedSimplifierMainSM;
                         return false;
 
                     default:
@@ -276,6 +279,7 @@ public partial class SoPlexBase<R>
                 }
 
                 _simplifier?.SetTolerances(_tolerances);
+                _boostedSimplifier?.SetTolerances(_tolerances);
                 break;
 
             // type of scaler
@@ -284,30 +288,38 @@ public partial class SoPlexBase<R>
                 {
                     case SoPlexConst.ScalerOff:
                         _scaler = null;
+                        _boostedScaler = null;
                         break;
                     case SoPlexConst.ScalerUniequi:
                         _scaler = _scalerUniequi;
+                        _boostedScaler = _boostedScalerUniequi;
                         break;
                     case SoPlexConst.ScalerBiequi:
                         _scaler = _scalerBiequi;
+                        _boostedScaler = _boostedScalerBiequi;
                         break;
                     case SoPlexConst.ScalerGeo1:
                         _scaler = _scalerGeo1;
+                        _boostedScaler = _boostedScalerGeo1;
                         break;
                     case SoPlexConst.ScalerGeo8:
                         _scaler = _scalerGeo8;
+                        _boostedScaler = _boostedScalerGeo8;
                         break;
                     case SoPlexConst.ScalerLeastsq:
                         _scaler = _scalerLeastsq;
+                        _boostedScaler = _boostedScalerLeastsq;
                         break;
                     case SoPlexConst.ScalerGeoequi:
                         _scaler = _scalerGeoequi;
+                        _boostedScaler = _boostedScalerGeoequi;
                         break;
                     default:
                         return false;
                 }
 
                 _scaler?.SetTolerances(_tolerances);
+                _boostedScaler?.SetTolerances(_tolerances);
                 break;
 
             // type of starter used to create crash basis
@@ -340,21 +352,27 @@ public partial class SoPlexBase<R>
                 {
                     case SoPlexConst.PricerAuto:
                         _solver.SetPricer(_pricerAuto);
+                        _boostedSolver.SetPricer(_boostedPricerAuto);
                         break;
                     case SoPlexConst.PricerDantzig:
                         _solver.SetPricer(_pricerDantzig);
+                        _boostedSolver.SetPricer(_boostedPricerDantzig);
                         break;
                     case SoPlexConst.PricerParmult:
                         _solver.SetPricer(_pricerParMult);
+                        _boostedSolver.SetPricer(_boostedPricerParMult);
                         break;
                     case SoPlexConst.PricerDevex:
                         _solver.SetPricer(_pricerDevex);
+                        _boostedSolver.SetPricer(_boostedPricerDevex);
                         break;
                     case SoPlexConst.PricerQuicksteep:
                         _solver.SetPricer(_pricerQuickSteep);
+                        _boostedSolver.SetPricer(_boostedPricerQuickSteep);
                         break;
                     case SoPlexConst.PricerSteep:
                         _solver.SetPricer(_pricerSteep);
+                        _boostedSolver.SetPricer(_boostedPricerSteep);
                         break;
                     default:
                         return false;
@@ -434,15 +452,19 @@ public partial class SoPlexBase<R>
                 {
                     case SoPlexConst.RatiotesterTextbook:
                         _solver.SetTester(_ratiotesterTextbook);
+                        _boostedSolver.SetTester(_boostedRatiotesterTextbook);
                         break;
                     case SoPlexConst.RatiotesterHarris:
                         _solver.SetTester(_ratiotesterHarris);
+                        _boostedSolver.SetTester(_boostedRatiotesterHarris);
                         break;
                     case SoPlexConst.RatiotesterFast:
                         _solver.SetTester(_ratiotesterFast);
+                        _boostedSolver.SetTester(_boostedRatiotesterFast);
                         break;
                     case SoPlexConst.RatiotesterBoundFlipping:
                         _solver.SetTester(_ratiotesterBoundFlipping);
+                        _boostedSolver.SetTester(_boostedRatiotesterBoundFlipping);
                         break;
                     default:
                         return false;
@@ -527,6 +549,7 @@ public partial class SoPlexBase<R>
             case IntParam.StoreBasisSimplexFreq:
                 // attributes in solvers need to be updated
                 _solver.SetStoreBasisFreqForBoosting(value);
+                _boostedSolver.SetStoreBasisFreqForBoosting(value);
                 break;
 
             default:

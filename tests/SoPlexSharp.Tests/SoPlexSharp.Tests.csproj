@@ -30,6 +30,7 @@
     <None Include="instances\**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="settings\**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="bigfloat-vectors.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

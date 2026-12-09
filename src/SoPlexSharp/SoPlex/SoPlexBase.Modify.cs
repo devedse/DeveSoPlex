@@ -1660,6 +1660,7 @@ public partial class SoPlexBase<R>
         {
             case SoPlexConst.SimplifierOff:
                 _simplifier = null;
+                _boostedSimplifier = null;
                 break;
 
             case SoPlexConst.SimplifierAuto:
@@ -1668,6 +1669,8 @@ public partial class SoPlexBase<R>
             case SoPlexConst.SimplifierPapilo:
                 _simplifier = _simplifierMainSM;
                 _simplifier.SetMinReduction(Num<R>.From(GetRealParam(RealParam.MinRed)));
+                _boostedSimplifier = _boostedSimplifierMainSM;
+                _boostedSimplifier.SetMinReduction(Num<BigFloat>.From(GetRealParam(RealParam.MinRed)));
                 break;
 
             default:
@@ -1679,30 +1682,37 @@ public partial class SoPlexBase<R>
         {
             case SoPlexConst.ScalerOff:
                 _scaler = null;
+                _boostedScaler = null;
                 break;
 
             case SoPlexConst.ScalerUniequi:
                 _scaler = _scalerUniequi;
+                _boostedScaler = _boostedScalerUniequi;
                 break;
 
             case SoPlexConst.ScalerBiequi:
                 _scaler = _scalerBiequi;
+                _boostedScaler = _boostedScalerBiequi;
                 break;
 
             case SoPlexConst.ScalerGeo1:
                 _scaler = _scalerGeo1;
+                _boostedScaler = _boostedScalerGeo1;
                 break;
 
             case SoPlexConst.ScalerGeo8:
                 _scaler = _scalerGeo8;
+                _boostedScaler = _boostedScalerGeo8;
                 break;
 
             case SoPlexConst.ScalerLeastsq:
                 _scaler = _scalerLeastsq;
+                _boostedScaler = _boostedScalerLeastsq;
                 break;
 
             case SoPlexConst.ScalerGeoequi:
                 _scaler = _scalerGeoequi;
+                _boostedScaler = _boostedScalerGeoequi;
                 break;
 
             default:
@@ -1714,10 +1724,14 @@ public partial class SoPlexBase<R>
     private void DisableSimplifierAndScaler()
     {
         _simplifier = null;
+        _boostedSimplifier = null;
 
         // preserve scaler when persistent scaling is used
         if (!_isRealLPScaled)
+        {
             _scaler = null;
+            _boostedScaler = null;
+        }
         else
             Debug.Assert(GetBoolParam(BoolParam.PersistentScaling));
     }

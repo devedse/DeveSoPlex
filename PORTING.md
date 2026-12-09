@@ -4,8 +4,8 @@ C# (.NET 10, C# 14) port of SoPlex 9.0.0 (git 09faeaa). Goal: 1:1 algorithmic po
 behavior for `double`, identical refinement for exact solves), idiomatic C#, maximal performance.
 
 Verification against the C++ library: `tools/CrossCheck` (C++ drivers, C# counterpart, comparison script; see its
-README). The C++ reference used during the port was built in Release mode with Boost, GMP, MPFR and zlib; exact
-comparisons therefore switch precision boosting off (`bool:precision_boosting=0`), matching this port.
+README). The C++ reference used during the port was built in Release mode with Boost, GMP, MPFR and zlib, i.e. with
+precision boosting, which the port implements as well (see "Precision boosting" below).
 
 ## Conventions (keep consistent!)
 
@@ -71,8 +71,38 @@ comparisons therefore switch precision boosting off (`bool:precision_boosting=0`
   in the original problem (e.g. adlittle, violation ~110), the port reports them feasible. Solves that start in exact
   mode are not affected.
 * Not ported (external libraries / bindings): PaPILO presolver (behaves as a build without PaPILO), C API
-  (`soplex_interface.*`), Boost multiprecision floats (precision boosting = build without MPFR), float128 /
-  long double builds. Rational = own `Rational` over `BigInteger` (GMP replacement).
+  (`soplex_interface.*`), float128 / long double / `--arithmetic=1/2` builds. Rational = own `Rational` over
+  `BigInteger` (GMP replacement); the boosted number type (boost::multiprecision over MPFR) = own `BigFloat`.
+
+## Precision boosting
+
+C++ SoPlex with MPFR (`SOPLEX_HAS_MPFR`) runs a second solver `SPxSolverBase<BP>` with
+`BP = boost::multiprecision::number<mpfr_float_backend<0>, et_off>` when the double precision solver fails during
+exact solving, and increases `BP::default_precision()` (50 digits, then 57, then times
+`precision_boosting_factor`). The port implements this in `SoPlex/SoPlexBase.Boosted.cs` with
+`SPxSolverBase<BigFloat>` (all solver components are generic and are used unchanged).
+
+`Numerics/BigFloat.cs` reproduces MPFR and Boost exactly where it matters for identical results:
+* every `+ - * /`, `sqrt`, conversion from `Rational` (mpfr_set_q) and to `double` (mpfr_get_d) is correctly rounded
+  to nearest, ties to even, at the precision of the result; `ldexp`/`frexp`/conversion to `Rational` are exact;
+* the precision of a result follows boost's default `preserve_related_precision`: arithmetic, abs, sqrt, ldexp and
+  frexp give max(default precision, operand precisions), negation and copies keep the precision of the value, values
+  converted from other types get the default precision (checked against Boost 1.83 / MPFR 4.2);
+* decimal digits are converted to bits with boost's `digits10_2_2` (50 digits = 168 bits, 57 = 191, 85 = 284);
+* output uses boost's `mpfr_float_backend::str` / `format_float_string` rules (iteration log of the boosted solver).
+The default precision is a `[ThreadStatic]` value (boost: global), so parallel solves on different threads are
+independent. Values whose precision is above the current default only arise when one `SoPlex` object is reused after
+a boosted solve; for C++ zeros keep the precision they were created with while `BigFloat` zeros have none, so in
+such reuse scenarios the boosted solver may round differently than C++ (results stay exact). Fresh solves match
+C++ exactly.
+
+Mantissas up to 256 bits are stored inline (no allocation per operation); larger ones on the heap.
+`tools/MpfrVectors` generates test vectors with MPFR for `BigFloat` (committed subset in the test project).
+
+C++ quirks that are kept: the boosted solver shares the `Tolerances` object with the double solver (so the boosting
+epsilons stay in effect afterwards), its iteration log shows the basis metric column (its printbasismetric is never
+set), the boosted real solve restores a singular basis from the last copied boosted basis arrays, and the statistics
+of the boosted solve record the LU counters of the double precision factorization.
 
 ## Status
 
@@ -83,6 +113,7 @@ listed under "Not ported" above.
 |---|---|---|
 | spxdefines, stablesum, random, timers, spxout, exceptions, sorter, idxset, didxset, datakey, dataset, classset, nameset, dataarray, spxalloc, cring | Core/* | unit tests |
 | rational.h, ratrecon | Numerics/Rational.cs, Numerics/RatRecon.cs | unit tests, exact solves |
+| boost::multiprecision mpfr_float (BoostedReal) | Numerics/BigFloat.cs | MPFR test vectors (bit for bit) |
 | vectorbase, svectorbase, dsvectorbase, unitvectorbase, ssvectorbase, svsetbase, basevectors | Vectors/* | via solver |
 | lprowbase, lpcolbase, lprowsetbase, lpcolsetbase, spxlpbase(+_real,_rational), mpsinput, spxid, spxfileio | LP/* | LP/MPS read+write identical to C++ |
 | clufactor, slufactor, slinsolver, updatevector | LinearAlgebra/CLUFactor*.cs, SLUFactor.cs, SLinSolver.cs | bit-identical solves |
@@ -94,7 +125,7 @@ listed under "Not ported" above.
 | spxstarter, spxweightst, spxsumst, spxvectorst | Starter/* | bit-identical |
 | spxscaler, spxequilisc, spxgeometsc, spxleastsqsc | Scaling/* | bit-identical |
 | spxsimplifier, spxmainsm, spxpapilo (stub) | Presolve/* | bit-identical |
-| soplex.h/.hpp, solvereal, solverational, statistics, solbase, validation | SoPlex/* | real + exact solves identical |
+| soplex.h/.hpp, solvereal, solverational (incl. precision boosting), statistics, solbase, validation | SoPlex/* | real, exact and boosted solves identical |
 | soplexmain.cpp | SoPlexSharp.Cli | output identical (except version/library lines, timings) |
 
 ## Performance notes
@@ -108,5 +139,7 @@ listed under "Not ported" above.
   `addIdx` and relies on `realloc` extending in place) and `VectorBase.ReDim` grows like `std::vector`
   (max(newdim, 2 * size)); growing to the exact size made reading LPs with many columns quadratic.
 * `Spx.Infinity` is a constant like C++ `infinity`, so the JIT folds it in comparisons.
+* C++ casts of out-of-range doubles to int give INT_MIN on x86-64 (.NET saturates); `Spx.CvtInt` reproduces this
+  where it is visible (order of magnitude output for huge denominators).
 * The CLI should be published with NativeAOT (`-p:PublishAot=true`): there is no JIT warm-up and steady-state speed
   is better than with tiered JIT for this workload.
