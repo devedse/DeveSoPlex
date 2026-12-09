@@ -187,9 +187,10 @@ listed under "Not ported" above.
   1.6% of all `BigFloat` operations (one of 105 solves) are at 85 digits.
 * .NET 11 (11.0.1) runs the library unchanged (all tests and MPFR vectors pass when built for `net11.0`).
   Compared with .NET 10 on the production exact solves and the generated floating-point LPs: the NativeAOT CLI is
-  about 6-8% faster on exact and 3% faster on floating-point solves; the JIT-compiled library (one process,
+  about 6-8% faster on exact and 0-3% faster on floating-point solves; the JIT-compiled library (one process,
   after warm-up) is about 4% slower on exact and 1.5% faster on floating-point solves. Recompiling for `net11.0`
   makes no difference beyond the runtime, so the package keeps targeting `net10.0` (LTS), which .NET 11 applications
-  can use as it is.
+  can use as it is. The CLI targets `net11.0` when built with the .NET 11 SDK (as the released binaries are) and
+  `net10.0` otherwise.
 * The CLI can be published with NativeAOT (`-p:PublishAot=true`): there is no JIT warm-up. After warm-up the JIT
   is as fast on exact solves and about 10% faster on floating-point solves (dynamic PGO, AVX2).

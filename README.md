@@ -44,7 +44,9 @@ refinements and returns the same rational solutions. It contains
 
 ## Building
 
-Requires the .NET 10 SDK.
+Requires the .NET 10 SDK. With the .NET 11 SDK installed, the CLI is built for .NET 11 (the library and the NuGet
+package stay on .NET 10); the released CLI binaries are built that way, because .NET 11 NativeAOT code is faster
+(about 7% on exact solves).
 
 ```sh
 dotnet build -c Release                       # library, CLI, tests, tools
@@ -188,13 +190,14 @@ the NativeAOT CLI on these floating-point solves (dynamic PGO, AVX2) and as fast
 
 Exact solving with precision boosting is faster than C++ with MPFR on LPs whose data are exact doubles: on 105 exact
 solves from a production application (17 of them boosted), the total time was 12.2 s for C# and 15.8 s for C++ (7.9 s
-and 11.2 s for the 17 boosted ones; one process per LP, NativeAOT CLI). Solved one after another in one process with
-the JIT-compiled library (as a NuGet consumer does), the 105 LPs take about 12.3 s once warmed up and 15 s in the
-first pass, which includes the JIT warm-up. The package targets .NET 10 and runs unchanged on .NET 11 (compared in
-"Performance notes" in PORTING.md: the NativeAOT CLI is about 6-8% faster there, the JIT-compiled library about 4%
-slower on exact solves). Exact solves of LPs with general fractions (e.g. decimal data) are slower than C++
-(up to 1.8x on the generated benchmark LPs), because `BigInteger` gcd, division and multiplication in the rational LU
-factorization are slower than GMP. See "Performance notes" in PORTING.md for what was optimized.
+and 11.2 s for the 17 boosted ones; one process per LP, NativeAOT CLI built with .NET 10). Solved one after another in
+one process with the JIT-compiled library (as a NuGet consumer does), the 105 LPs take about 12.3 s once warmed up and
+15 s in the first pass, which includes the JIT warm-up. The package targets .NET 10 and runs unchanged on .NET 11
+(compared in "Performance notes" in PORTING.md: NativeAOT code is about 6-8% faster there, which is why the released
+CLI binaries are built for .NET 11, while the JIT-compiled library is about 4% slower on exact solves). Exact solves
+of LPs with general fractions (e.g. decimal data) are slower than C++ (up to 1.8x on the generated benchmark LPs),
+because `BigInteger` gcd, division and multiplication in the rational LU factorization are slower than GMP. See
+"Performance notes" in PORTING.md for what was optimized.
 
 ## License
 

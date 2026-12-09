@@ -89,7 +89,10 @@ jobs:
         verbose: true
 
   # NativeAOT build of the CLI per platform, smoke-tested with a floating-point and an exact solve, and packaged with
-  # LICENSE, NOTICE and README (Apache 2.0 requires the NOTICE file in redistributions).
+  # LICENSE, NOTICE and README (Apache 2.0 requires the NOTICE file in redistributions). The CLI is built with the
+  # .NET 11 SDK, so it targets .NET 11 (faster NativeAOT code, see PORTING.md); the library it compiles in stays on
+  # net10.0 like the NuGet package. The other jobs install only .NET 10, which keeps the .NET 10 build of the CLI
+  # checked as well.
   build_consoleapp:
     needs: generate_version_number
     strategy:
@@ -111,7 +114,9 @@ jobs:
     - name: Setup .NET Core
       uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: 10.0.x
+        dotnet-version: |
+          10.0.x
+          11.0.x
     - name: Install NativeAOT prerequisites
       if: runner.os == 'Linux'
       run: |
@@ -124,6 +129,7 @@ jobs:
       run: |
         set -euo pipefail
         ./publish/${{ matrix.exe }} tests/SoPlexSharp.Tests/instances/afiro.mps | tee real.txt
+        grep -q "\.NET 11\." real.txt
         grep -q "problem is solved \[optimal\]" real.txt
         grep -q "Objective value     : -4.647531428571429e+02" real.txt
         ./publish/${{ matrix.exe }} --readmode=1 --solvemode=2 -f0 -o0 tests/SoPlexSharp.Tests/instances/afiro.mps | tee exact.txt

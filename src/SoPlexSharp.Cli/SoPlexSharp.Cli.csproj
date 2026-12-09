@@ -3,6 +3,10 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>soplex</AssemblyName>
     <RootNamespace>SoPlexSharp.Cli</RootNamespace>
+    <!-- The released NativeAOT binaries are built with the .NET 11 SDK (about 7% faster on exact solves than with
+         .NET 10, see PORTING.md); with an older SDK the tool builds for .NET 10 like the library, which stays on
+         net10.0 (LTS). -->
+    <TargetFramework Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(NETCoreSdkVersion)', '11.0'))">net11.0</TargetFramework>
     <TieredPGO>true</TieredPGO>
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
