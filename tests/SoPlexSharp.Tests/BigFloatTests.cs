@@ -179,4 +179,71 @@ public class BigFloatTests
         Assert.Equal(x, BigFloat.FromRational(q, x.PrecisionBits));
         Assert.True(q.Denominator.IsPowerOfTwo);
     }
+
+    /// <summary>
+    /// Division on structured operands (limbs of all ones, single top bits, near-equal values: the rare branches of
+    /// Knuth's algorithm D, which random MPFR vectors almost never reach) against the exact quotient rounded by the
+    /// independent rational conversion (mpfr_set_q semantics).
+    /// </summary>
+    [Fact]
+    public void DivisionMatchesExactRationalQuotient()
+    {
+        var rng = new System.Random(2027);
+        int[] precs = [53, 64, 100, 128, 129, 168, 191, 192, 200, 255, 256, 284];
+        ulong[] words = [0, ulong.MaxValue, 1UL << 63, (1UL << 63) - 1, 1, ulong.MaxValue - 1];
+
+        BigInteger Mantissa(int prec)
+        {
+            int n = (prec + 63) / 64;
+            BigInteger m = BigInteger.Zero;
+            for (int i = 0; i < n; i++)
+            {
+                ulong w = rng.Next(3) == 0 ? (ulong)rng.NextInt64() ^ ((ulong)rng.Next() << 40) : words[rng.Next(words.Length)];
+                m = (m << 64) | w;
+            }
+
+            m |= BigInteger.One << (64 * n - 1);
+            return m >> (64 * n - prec); // exactly prec bits
+        }
+
+        for (int i = 0; i < 100000; i++)
+        {
+            int pa = precs[rng.Next(precs.Length)];
+            int pb = rng.Next(2) == 0 ? pa : precs[rng.Next(precs.Length)];
+            int pr = rng.Next(4) == 0 ? precs[rng.Next(precs.Length)] : Math.Max(pa, pb);
+            BigInteger mb = Mantissa(pb);
+            BigInteger ma;
+            switch (rng.Next(4))
+            {
+                case 0:
+                    ma = Mantissa(pa);
+                    break;
+                case 1:
+                    // a = b * (1 +- 2^-k) (rounded to pa bits): quotients with long runs of ones or zeros
+                    {
+                        int k = rng.Next(1, 300);
+                        BigInteger t = (mb << 300) + (rng.Next(2) == 0 ? 1 : -1) * (mb << (300 - k));
+                        ma = t;
+                        break;
+                    }
+                case 2:
+                    // a = b - tiny or b + tiny
+                    ma = (mb << 64) + (rng.Next(2) == 0 ? 1 : -1) * new BigInteger(rng.Next(1, 1000));
+                    break;
+                default:
+                    // a = 2b - tiny: quotient just below 2
+                    ma = (mb << 65) - new BigInteger(rng.Next(1, 1000));
+                    break;
+            }
+
+            BigFloat a = BigFloat.FromMantissa(rng.Next(2) == 0, ma, rng.Next(-50, 50) - (long)ma.GetBitLength(), pa);
+            BigFloat b = BigFloat.FromMantissa(rng.Next(2) == 0, mb, rng.Next(-50, 50) - (long)mb.GetBitLength(), pb);
+            BigFloat q = BigFloat.Div(a, b, pr);
+            BigFloat expected = BigFloat.FromRational(a.ToRational() / b.ToRational(), pr);
+            q.Decompose(out bool qn, out BigInteger qm, out long qe);
+            expected.Decompose(out bool en, out BigInteger em, out long ee);
+            Assert.True(qn == en && qm == em && qe == ee && q.PrecisionBits == pr,
+                $"{a.ToScientific(90)} / {b.ToScientific(90)} at {pr} bits: got {q.ToScientific(90)}, expected {expected.ToScientific(90)}");
+        }
+    }
 }

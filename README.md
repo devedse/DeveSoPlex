@@ -48,7 +48,7 @@ Requires the .NET 10 SDK.
 
 ```sh
 dotnet build -c Release                       # library, CLI, tests, tools
-dotnet test -c Release                        # 437 tests (unit tests + the SoPlex instance test suite)
+dotnet test -c Release                        # 438 tests (unit tests + the SoPlex instance test suite)
 
 # native, self-contained CLI (recommended for performance: no JIT warm-up)
 dotnet publish src/SoPlexSharp.Cli -c Release -r linux-x64 -p:PublishAot=true -o out
@@ -190,7 +190,9 @@ Exact solving with precision boosting is faster than C++ with MPFR on LPs whose 
 solves from a production application (17 of them boosted), the total time was 12.2 s for C# and 15.8 s for C++ (7.9 s
 and 11.2 s for the 17 boosted ones; one process per LP, NativeAOT CLI). Solved one after another in one process with
 the JIT-compiled library (as a NuGet consumer does), the 105 LPs take about 12.3 s once warmed up and 15 s in the
-first pass, which includes the JIT warm-up. Exact solves of LPs with general fractions (e.g. decimal data) are slower than C++
+first pass, which includes the JIT warm-up. The package targets .NET 10 and runs unchanged on .NET 11 (compared in
+"Performance notes" in PORTING.md: the NativeAOT CLI is about 6-8% faster there, the JIT-compiled library about 4%
+slower on exact solves). Exact solves of LPs with general fractions (e.g. decimal data) are slower than C++
 (up to 1.8x on the generated benchmark LPs), because `BigInteger` gcd, division and multiplication in the rational LU
 factorization are slower than GMP. See "Performance notes" in PORTING.md for what was optimized.
 

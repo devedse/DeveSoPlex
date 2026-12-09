@@ -177,7 +177,19 @@ listed under "Not ported" above.
   and for every amount of cancellation, which caught deliberately broken variants that the earlier vectors
   missed). The struct has `[SkipLocalsInit]` (every stack buffer is cleared or fully written before it is read).
   105 exact solves in one process: 13.2 s -> 11.3 s CPU after warm-up (-14%), first pass 15.5 s -> 13.5 s.
-  Division (Knuth's algorithm D on 32 bit digits) and 85 digit values (5 limbs, stored on the heap) take the
-  general paths.
+  The multiplication fast path also covers up to 8 limbs (128 digits). Divisions of operands with the same number
+  of limbs (at most 8) run Knuth's algorithm D on 64 bit limbs instead of 32 bit digits, with `UInt128.DivRem` for
+  the 128 by 64 bit steps (it uses the hardware divide; `X86Base.X64.DivRem` is still experimental): about 1.8x
+  faster at 50/57 digits and 1.6x at 85 digits. Random vectors almost never reach the rare branches of algorithm D (saturated quotient estimate,
+  add back), so `DivisionMatchesExactRationalQuotient` divides structured operands (limbs of all ones, near-equal
+  values) and compares with the exact quotient rounded by the rational conversion. Values above 4 limbs (85 digits
+  and more) are still stored on the heap and their additions take the general path: in the production data only
+  1.6% of all `BigFloat` operations (one of 105 solves) are at 85 digits.
+* .NET 11 (11.0.1) runs the library unchanged (all tests and MPFR vectors pass when built for `net11.0`).
+  Compared with .NET 10 on the production exact solves and the generated floating-point LPs: the NativeAOT CLI is
+  about 6-8% faster on exact and 3% faster on floating-point solves; the JIT-compiled library (one process,
+  after warm-up) is about 4% slower on exact and 1.5% faster on floating-point solves. Recompiling for `net11.0`
+  makes no difference beyond the runtime, so the package keeps targeting `net10.0` (LTS), which .NET 11 applications
+  can use as it is.
 * The CLI can be published with NativeAOT (`-p:PublishAot=true`): there is no JIT warm-up. After warm-up the JIT
   is as fast on exact solves and about 10% faster on floating-point solves (dynamic PGO, AVX2).

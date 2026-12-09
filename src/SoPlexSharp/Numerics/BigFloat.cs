@@ -39,6 +39,10 @@ public readonly struct BigFloat :
     IEquatable<BigFloat>
 {
     internal const int InlineLimbs = 4;
+
+    /// <summary>largest number of limbs handled by the fast paths of +, -, * and / (fixed size stack buffers);
+    /// independent of <see cref="InlineLimbs"/>: 8 limbs cover up to 512 bits (85 and 128 digits)</summary>
+    private const int SmallLimbs = 8;
     private const byte KindZero = 0, KindNormal = 1, KindInf = 2, KindNaN = 3, KindMask = 3, NegFlag = 0x80;
 
     /// <summary>default precision in decimal digits of boost's mpfr_float_backend&lt;0&gt;</summary>
@@ -730,8 +734,8 @@ public readonly struct BigFloat :
             return AddTiny(x, sx, sx == sy, p);
 
         int d = (int)dl;
-        Span<ulong> W = w <= InlineLimbs + 2 ? stackalloc ulong[InlineLimbs + 2].Slice(0, w) : w <= 64 ? stackalloc ulong[w] : new ulong[w];
-        Span<ulong> T = w <= InlineLimbs + 2 ? stackalloc ulong[InlineLimbs + 2].Slice(0, w) : w <= 64 ? stackalloc ulong[w] : new ulong[w];
+        Span<ulong> W = w <= 64 ? stackalloc ulong[w] : new ulong[w];
+        Span<ulong> T = w <= 64 ? stackalloc ulong[w] : new ulong[w];
 
         W.Clear();
         T.Clear();
@@ -790,7 +794,7 @@ public readonly struct BigFloat :
         Debug.Assert(lz < 64 * w);
         ShiftLeft(W, lz);
         long exp = (long)x._exp + 64 - lz;
-        Span<ulong> r = np <= InlineLimbs ? stackalloc ulong[InlineLimbs].Slice(0, np) : np <= 64 ? stackalloc ulong[np] : new ulong[np];
+        Span<ulong> r = np <= 64 ? stackalloc ulong[np] : new ulong[np];
         if (RoundInto(W, sticky, p, r))
             exp++;
         return MakeChecked(r, exp, p, sx);
@@ -1130,10 +1134,10 @@ public readonly struct BigFloat :
         _flags = (byte)(KindNormal | (neg ? NegFlag : 0));
     }
 
-    /// <summary>|a| * |b| for mantissas of n &lt;= InlineLimbs limbs each, rounded to p bits with n limbs.</summary>
+    /// <summary>|a| * |b| for mantissas of n &lt;= SmallLimbs limbs each, rounded to p bits with n limbs.</summary>
     private static BigFloat MulSmall(ReadOnlySpan<ulong> A, ReadOnlySpan<ulong> B, int n, int p, long exp, bool neg)
     {
-        Span<ulong> P = stackalloc ulong[2 * InlineLimbs];
+        Span<ulong> P = stackalloc ulong[2 * SmallLimbs];
         ref ulong pr = ref MemoryMarshal.GetReference(P);
         ref ulong ar = ref MemoryMarshal.GetReference(A);
         ref ulong br = ref MemoryMarshal.GetReference(B);
@@ -1292,7 +1296,7 @@ public readonly struct BigFloat :
         if (p >= x._prec)
             return new BigFloat(x, neg, p);
         int np = LimbCount(p);
-        Span<ulong> r = np <= InlineLimbs ? stackalloc ulong[InlineLimbs].Slice(0, np) : np <= 64 ? stackalloc ulong[np] : new ulong[np];
+        Span<ulong> r = np <= 64 ? stackalloc ulong[np] : new ulong[np];
         long exp = x._exp;
         if (RoundInto(x.Limbs, false, p, r))
             exp++;
@@ -1319,7 +1323,7 @@ public readonly struct BigFloat :
 
         ReadOnlySpan<ulong> A = a.Limbs, B = b.Limbs;
         int na = A.Length, nb = B.Length;
-        if (na == nb && na <= InlineLimbs && LimbCount(p) == na)
+        if (na == nb && na <= SmallLimbs && LimbCount(p) == na)
         {
             return na == 3
                 ? Mul3(A[0], A[1], A[2], B[0], B[1], B[2], p, (long)a._exp + b._exp, neg)
@@ -1379,7 +1383,7 @@ public readonly struct BigFloat :
             ShiftLeft(P, 1);
         long exp = (long)a._exp + b._exp - lz;
         int np = LimbCount(p);
-        Span<ulong> r = np <= InlineLimbs ? stackalloc ulong[InlineLimbs].Slice(0, np) : np <= 64 ? stackalloc ulong[np] : new ulong[np];
+        Span<ulong> r = np <= 64 ? stackalloc ulong[np] : new ulong[np];
         if (RoundInto(P, false, p, r))
             exp++;
         return MakeChecked(r, exp, p, neg);
@@ -1408,6 +1412,8 @@ public readonly struct BigFloat :
         }
 
         ReadOnlySpan<ulong> A = a.Limbs, B = b.Limbs;
+        if (A.Length == B.Length && A.Length <= SmallLimbs && LimbCount(p) == A.Length && p < 64 * A.Length)
+            return DivSmall(A, B, A.Length, p, (long)a._exp - b._exp, neg);
 
         // strip zero low limbs of the divisor (e.g. values converted from doubles)
         int bLow = 0;
@@ -1474,10 +1480,159 @@ public readonly struct BigFloat :
         // a/b = (A<<k)/Bs * 2^(ea - 64na - k - (eb - 64*(nb + bLow)) - 64*bLow)
         long exp = (long)a._exp - 64L * na - k - b._exp + 64L * B.Length - 64L * bLow + t + 1;
         int np = LimbCount(p);
-        Span<ulong> r = np <= InlineLimbs ? stackalloc ulong[InlineLimbs].Slice(0, np) : np <= 64 ? stackalloc ulong[np] : new ulong[np];
+        Span<ulong> r = np <= 64 ? stackalloc ulong[np] : new ulong[np];
         if (RoundInto(Q, remNonZero, p, r))
             exp++;
         return MakeChecked(r, exp, p, neg);
+    }
+
+    /// <summary>
+    /// |a| / |b| for mantissas of n &lt;= SmallLimbs limbs each, rounded to p &lt; 64 n bits with n limbs: Knuth's
+    /// algorithm D on 64 bit limbs (128 by 64 bit divisions with UInt128.DivRem). The quotient
+    /// Q = floor(a * 2^(64 n) / b) of the integer mantissas has 64 n or 64 n + 1 bits, so the rounding bit lies inside
+    /// its lowest mantissa limb; a nonzero remainder is the sticky bit. <paramref name="exp"/> is ea - eb.
+    /// </summary>
+    private static BigFloat DivSmall(ReadOnlySpan<ulong> A, ReadOnlySpan<ulong> B, int n, int p, long exp, bool neg)
+    {
+        // divisor without its zero low limbs (values converted from doubles have one significant limb); its top bit
+        // is set, so no normalization shift is needed: Q = floor(a * 2^(64 nv) / v) with v = b / 2^(64 (n - nv))
+        int bLow = 0;
+        while (B[bLow] == 0)
+            bLow++;
+        int nv = n - bLow;
+        ReadOnlySpan<ulong> v = B.Slice(bLow);
+
+        // u = a * 2^(64 nv) with a zero top limb; the quotient has n + 1 limbs, stored at q[1 ..] below a zero guard
+        // limb for the rounding
+        int m = n + nv;
+        Span<ulong> u = stackalloc ulong[2 * SmallLimbs + 1];
+        Span<ulong> q = stackalloc ulong[SmallLimbs + 2];
+        ref ulong ur = ref MemoryMarshal.GetReference(u);
+        ref ulong vr = ref MemoryMarshal.GetReference(v);
+        ref ulong qr = ref Unsafe.Add(ref MemoryMarshal.GetReference(q), 1);
+        for (int i = 0; i < nv; i++)
+            Unsafe.Add(ref ur, i) = 0;
+        for (int i = 0; i < n; i++)
+            Unsafe.Add(ref ur, nv + i) = A[i];
+        Unsafe.Add(ref ur, m) = 0;
+
+        bool sticky;
+        if (nv == 1)
+        {
+            ulong d = vr, r = 0;
+            for (int j = m - 1; j >= 0; j--)
+            {
+                (UInt128 qq, UInt128 rr) = UInt128.DivRem(new UInt128(r, Unsafe.Add(ref ur, j)), d);
+                Unsafe.Add(ref qr, j) = (ulong)qq;
+                r = (ulong)rr;
+            }
+
+            sticky = r != 0;
+        }
+        else
+        {
+            ulong vTop = Unsafe.Add(ref vr, nv - 1), vNext = Unsafe.Add(ref vr, nv - 2);
+            for (int j = m - nv; j >= 0; j--)
+            {
+                // estimate the quotient limb from the top two limbs (it is at most 2 too large after the test)
+                ulong uTop = Unsafe.Add(ref ur, j + nv), uNext = Unsafe.Add(ref ur, j + nv - 1);
+                ulong qhat, rhat;
+                bool rhatBig;
+                if (uTop >= vTop)
+                {
+                    Debug.Assert(uTop == vTop);
+                    qhat = ulong.MaxValue;
+                    rhat = uNext + vTop;
+                    rhatBig = rhat < vTop; // rhat >= 2^64: the test below cannot succeed
+                }
+                else
+                {
+                    (UInt128 qq, UInt128 rr) = UInt128.DivRem(new UInt128(uTop, uNext), vTop);
+                    qhat = (ulong)qq;
+                    rhat = (ulong)rr;
+                    rhatBig = false;
+                }
+
+                ulong u2 = Unsafe.Add(ref ur, j + nv - 2);
+                while (!rhatBig)
+                {
+                    ulong ph = Math.BigMul(qhat, vNext, out ulong pl);
+                    if (ph < rhat || (ph == rhat && pl <= u2))
+                        break;
+                    qhat--;
+                    ulong old = rhat;
+                    rhat += vTop;
+                    rhatBig = rhat < old;
+                }
+
+                // multiply and subtract
+                ulong carry = 0, borrow = 0;
+                for (int i = 0; i < nv; i++)
+                {
+                    ulong ph = Math.BigMul(qhat, Unsafe.Add(ref vr, i), out ulong pl);
+                    pl += carry;
+                    carry = ph + (pl < carry ? 1UL : 0UL);
+                    ref ulong ui = ref Unsafe.Add(ref ur, i + j);
+                    ulong t = ui - pl;
+                    ulong b1 = ui < pl ? 1UL : 0UL;
+                    ulong t2 = t - borrow;
+                    borrow = b1 + (t < borrow ? 1UL : 0UL);
+                    ui = t2;
+                }
+
+                ref ulong utop = ref Unsafe.Add(ref ur, j + nv);
+                ulong tt = utop - carry;
+                ulong bb = utop < carry ? 1UL : 0UL;
+                ulong tt2 = tt - borrow;
+                bb += tt < borrow ? 1UL : 0UL;
+                utop = tt2;
+
+                if (bb != 0)
+                {
+                    // qhat was one too large: add back
+                    qhat--;
+                    ulong c = 0;
+                    for (int i = 0; i < nv; i++)
+                    {
+                        ref ulong ui = ref Unsafe.Add(ref ur, i + j);
+                        ulong vi = Unsafe.Add(ref vr, i);
+                        ulong s1 = ui + vi;
+                        ulong c1 = s1 < vi ? 1UL : 0UL;
+                        ulong s2 = s1 + c;
+                        c = c1 + (s2 < s1 ? 1UL : 0UL);
+                        ui = s2;
+                    }
+
+                    utop += c;
+                }
+
+                Unsafe.Add(ref qr, j) = qhat;
+            }
+
+            sticky = false;
+            for (int i = 0; i < nv; i++)
+            {
+                if (Unsafe.Add(ref ur, i) != 0)
+                {
+                    sticky = true;
+                    break;
+                }
+            }
+        }
+
+        // Q = q[0 .. n] has 64 n + 1 bits if its top limb is 1: shift it right by one bit (the lowest bit joins the
+        // sticky bit); the mantissa is then q[0 .. n-1] with the zero guard limb below
+        if (Unsafe.Add(ref qr, n) != 0)
+        {
+            Debug.Assert(Unsafe.Add(ref qr, n) == 1);
+            sticky |= (qr & 1) != 0;
+            for (int k = 0; k < n; k++)
+                Unsafe.Add(ref qr, k) = (Unsafe.Add(ref qr, k) >> 1) | (Unsafe.Add(ref qr, k + 1) << 63);
+            exp++;
+        }
+
+        q[0] = 0;
+        return RoundGuarded(q.Slice(0, n + 1), sticky, p, exp, neg);
     }
 
     /// <summary>Knuth algorithm D on 32 bit digits: q = u / v; returns true if the remainder is nonzero.
